@@ -117,7 +117,7 @@ PLAN.md
 - [x] Fetch a headless OBS 32.x build via `libobs-builds`. Write `scripts/fetch-obs` (PowerShell + bash).
 - [x] Minimal Rust binary: init libobs, create a scene with a display capture, record 10 s to MP4 with x264
 - [x] Same binary: stream to a local RTMP server (`mediamtx`) and confirm playback in VLC
-- [ ] Spike A, **preview**: in a bare Tauri window, render the OBS preview into a native child window over a placeholder div. Handle resize, DPI change and minimize/restore.
+- [x] Spike A, **preview**: in a bare Tauri window, render the OBS preview into a native child window over a placeholder div. Handle resize, DPI change and minimize/restore.
 - [x] Spike B, **browser source**: load `obs-browser` and show a live Streamlabs alert-box URL in a scene
 - [ ] Spike C, **game capture**: capture a fullscreen game on Windows
 - [x] Spike D, **encoders**: list available encoders and confirm NVENC works on an RTX GPU
@@ -253,6 +253,8 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 
 2026-12-09 — The Streamlabs baseline is partial, so that checkbox stays open. Install size of `C:\Program Files\Streamlabs OBS` is 1,150,710,776 bytes. Cold start to a main window was 5.3 s (Streamlabs Desktop 1.18.3). Idle RAM was not captured. Streaming CPU waits until there is a real stream. See `docs/perf-baseline.md`.
 
-2026-12-09 — Preview will be an owned `WS_POPUP` (`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) over the placeholder, not a `WS_CHILD`, because WebView2 airspace covers child windows. Fallback is a shared texture drawn in WebGL. See `docs/adr/0002-preview-window.md`. The preview spike is not built yet.
+2026-12-09 — Preview will be an owned `WS_POPUP` (`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) over the placeholder, not a `WS_CHILD`, because WebView2 airspace covers child windows. Fallback is a shared texture drawn in WebGL. See `docs/adr/0002-preview-window.md`.
+
+2026-12-09 — The preview spike is in `apps/desktop`. The popup follows the placeholder in CSS pixels times the window scale factor, and it hides when the main window is minimized or the placeholder has no size. On this machine the header stayed clear and the preview showed the captured display at 1248×720. Tauri 2.13 needs Rust 1.92 or newer; this machine is on 1.100.1.
 
 2026-12-09 — The section 2 installer target of under 150 MB cannot include CEF. `libcef.dll` alone is about 214 MB. Revisit that target when our own install size is measured.

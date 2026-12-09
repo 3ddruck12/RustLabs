@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RustLabs",
+  "version": "0.1.0",
+  "identifier": "com.rustlabs.desktop",
+  "build": {
+    "beforeDevCommand": "npm run start",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist/desktop/browser"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "RustLabs",
+        "width": 1280,
+        "height": 800,
+        "resizable": true,
+        "backgroundColor": "#121212"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main RustLabs window.",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-set-preview-bounds"]
+}

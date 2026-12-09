@@ -144,6 +144,19 @@ impl ObsRuntime {
         self.call(Duration::from_secs(30), |session| session.stop_stream())
     }
 
+    /// `hwnd` is the native preview popup. `width` and `height` are physical pixels.
+    pub fn update_preview(
+        &self,
+        hwnd: isize,
+        width: u32,
+        height: u32,
+        visible: bool,
+    ) -> Result<(), RuntimeError> {
+        self.call(Duration::from_secs(30), move |session| {
+            session.update_preview(hwnd, width, height, visible)
+        })
+    }
+
     pub fn shutdown(&mut self) -> Result<(), RuntimeError> {
         if let Some(tx) = self.tx.take() {
             let _ = tx.send(WorkerMsg::Shutdown);

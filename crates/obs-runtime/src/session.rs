@@ -13,7 +13,11 @@ use libobs_wrapper::context::ObsContext;
 use libobs_wrapper::data::output::{ObsOutputRef, ObsOutputTrait};
 use libobs_wrapper::data::video::ObsVideoInfoBuilder;
 use libobs_wrapper::data::ObsDataSetters;
-use libobs_wrapper::scenes::SceneItemTrait;
+use libobs_wrapper::display::{
+    ObsDisplayCreationData, ObsDisplayRef, ObsWindowHandle, PreviewTarget, ShowHideTrait,
+    WindowPositionTrait,
+};
+use libobs_wrapper::scenes::{ObsSceneRef, SceneItemTrait};
 use libobs_wrapper::sources::ObsSourceBuilder;
 use libobs_wrapper::utils::{ObsPath, StartupInfo};
 
@@ -26,9 +30,11 @@ use crate::types::{
 
 /// Owns the libobs context. Only the dedicated runtime thread touches this.
 pub(crate) struct Session {
-    context: ObsContext,
+    preview: Option<ObsDisplayRef>,
+    display_scene: Option<ObsSceneRef>,
     recording: Option<ManagedSimpleOutput>,
     stream: Option<ObsOutputRef>,
+    context: ObsContext,
 }
 
 impl Session {
@@ -62,9 +68,11 @@ impl Session {
             "libobs is running"
         );
         Ok(Self {
-            context,
+            preview: None,
+            display_scene: None,
             recording: None,
             stream: None,
+            context,
         })
     }
 
@@ -249,7 +257,47 @@ impl Session {
         Ok(())
     }
 
-    fn ensure_display_scene(&mut self) -> Result<(), RuntimeError> {
+    /// Binds the display-capture scene to a native window and keeps that preview sized in physical pixels.
+    ///
+    /// `hwnd` is the popup that OBS draws into. It must stay alive until the session drops.
+    pub(crate) fn update_preview(
+        &mut self,
+        hwnd: isize,
+        width: u32,
+        height: u32,
+        visible: bool,
+    ) -> Result<(), RuntimeError> {
+        if self.preview.is_none() {
+            if hwnd == 0 {
+                return Err(RuntimeError::message("The preview window is not ready."));
+            }
+            let scene = self.ensure_display_scene()?;
+            // The popup is created on the UI thread and destroyed only after this session drops.
+            let handle = unsafe { ObsWindowHandle::new_from_handle(hwnd as *mut std::ffi::c_void) };
+            let data = ObsDisplayCreationData::new(handle, 0, 0, width.max(1), height.max(1))
+                .set_create_child(false);
+            let display = self.context.display(data).map_err(engine)?;
+            display
+                .set_target(PreviewTarget::Scene(scene))
+                .map_err(engine)?;
+            self.preview = Some(display);
+            tracing::info!(width, height, "preview display created");
+        }
+
+        let display = self.preview.as_mut().expect("preview was just inserted");
+        if visible && width > 0 && height > 0 {
+            display.set_size(width, height).map_err(engine)?;
+            display.show().map_err(engine)?;
+        } else {
+            display.hide().map_err(engine)?;
+        }
+        Ok(())
+    }
+
+    fn ensure_display_scene(&mut self) -> Result<ObsSceneRef, RuntimeError> {
+        if let Some(scene) = &self.display_scene {
+            return Ok(scene.clone());
+        }
         let monitors = MonitorCaptureSourceBuilder::get_monitors().map_err(engine)?;
         let Some(monitor) = monitors.first() else {
             return Err(RuntimeError::message("No display was found to capture."));
@@ -264,7 +312,8 @@ impl Session {
             .add_to_scene(&mut scene)
             .map_err(engine)?;
         item.fit_source_to_screen().map_err(engine)?;
-        Ok(())
+        self.display_scene = Some(scene.clone());
+        Ok(scene)
     }
 
     fn start_recording(

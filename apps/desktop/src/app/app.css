@@ -1,0 +1,30 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  background: #1b1b1b;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+}
+
+.preview {
+  height: 100%;
+  background: #000;
+}

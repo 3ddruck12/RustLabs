@@ -10,7 +10,7 @@ This repository follows [PLAN.md](PLAN.md). The product name is RustLabs. OBS an
 
 ## Setup (Windows)
 
-Install the [Rust](https://rustup.rs/) toolchain, Node.js, and 7-Zip. Then fetch the OBS 32.1.0 runtime. It is not committed.
+Install Rust 1.92 or newer, Node.js, and 7-Zip. Tauri 2.13 does not build on older compilers. Then fetch the OBS 32.1.0 runtime. It is not committed.
 
 ```bash
 scripts/fetch-obs.sh --with-browser
@@ -21,6 +21,16 @@ scripts/fetch-obs.sh --with-browser
 ```
 
 `--with-browser` merges `obs-browser` and CEF from the official OBS 32.1.0 zip. The headless runtime from libobs-builds does not include them, and alert boxes need them.
+
+## Desktop
+
+```bash
+cd apps/desktop
+npm install
+npm run tauri dev
+```
+
+The window opens with a display-capture preview over the black placeholder. `npm install` is only needed the first time.
 
 ## Phase 0 spike
 

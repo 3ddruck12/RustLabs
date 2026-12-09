@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-preview-bounds"
+description = "Lets the shell position the native preview over its placeholder."
+commands.allow = ["set_preview_bounds"]
