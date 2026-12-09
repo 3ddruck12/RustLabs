@@ -1,0 +1,18 @@
+[package]
+name = "obs-spike"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Phase 0 spikes: record, stream, encoders, browser source, game capture"
+
+[[bin]]
+name = "obs-spike"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+obs-runtime = { path = "../../crates/obs-runtime" }
+tracing.workspace = true
+tracing-subscriber.workspace = true

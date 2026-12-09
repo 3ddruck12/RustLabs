@@ -1,0 +1,13 @@
+/target
+/obs-dist
+/tools
+**/*.mp4
+**/*.mkv
+**/*.flv
+**/node_modules
+**/dist
+**/.angular
+apps/desktop/src-tauri/gen
+*.log
+.DS_Store
+Thumbs.db
