@@ -24,7 +24,7 @@ The layout page can leave a column for chat. That column is a place in the layou
 
 ## Installer
 
-GitHub Actions builds an unsigned Windows installer when a version tag is pushed. The setup installs for the current user and includes the OBS 32.1.0 runtime, including the browser plugin used by alert boxes. It is not code-signed, so Windows SmartScreen warns the first time it runs. The download is large because `libcef.dll` is part of that runtime.
+GitHub Actions builds an unsigned Windows installer when a version tag is pushed. The setup installs for the current user and includes the OBS 32.1.0 runtime, including the browser plugin used by alert boxes. It is not code-signed, so Windows SmartScreen warns the first time it runs. A local build of this version produced a 119 MB setup. The installed folder is larger, because that file is compressed.
 
 The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.1.0`.
 

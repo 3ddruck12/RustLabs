@@ -46,11 +46,61 @@ fn main() {
 }
 
 fn stage_runtime(runtime: &Path, profile_dir: &Path, bundle: bool) -> std::io::Result<()> {
-    stage_binaries(runtime, profile_dir)?;
     if bundle {
+        // Drop junctions and hard links left by a dev build. Copying the
+        // runtime onto those links fails with a sharing violation, and a
+        // junction would write the copy back into obs-dist.
+        clear_staged_runtime(runtime, profile_dir)?;
         return Ok(());
     }
-    for name in [
+    stage_binaries(runtime, profile_dir)?;
+    for name in runtime_dirs() {
+        let source = runtime.join(name);
+        if source.is_dir() {
+            junction(&profile_dir.join(name), &source)?;
+        }
+    }
+    Ok(())
+}
+
+fn clear_staged_runtime(runtime: &Path, profile_dir: &Path) -> std::io::Result<()> {
+    for name in runtime_dirs() {
+        let path = profile_dir.join(name);
+        if path.exists() {
+            remove_link_or_dir(&path)?;
+        }
+    }
+    for entry in fs::read_dir(runtime)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        if !is_runtime_binary(&name) {
+            continue;
+        }
+        let staged = profile_dir.join(&name);
+        if staged.is_file() {
+            fs::remove_file(staged)?;
+        }
+    }
+    Ok(())
+}
+
+fn remove_link_or_dir(path: &Path) -> std::io::Result<()> {
+    let metadata = fs::symlink_metadata(path)?;
+    if metadata.file_type().is_symlink() {
+        // A junction or symlink. remove_dir detaches it and leaves the target.
+        return fs::remove_dir(path).or_else(|_| fs::remove_file(path));
+    }
+    if metadata.is_dir() {
+        return fs::remove_dir_all(path);
+    }
+    fs::remove_file(path)
+}
+
+fn runtime_dirs() -> [&'static str; 7] {
+    [
         "data",
         "obs-plugins",
         "platforms",
@@ -58,13 +108,19 @@ fn stage_runtime(runtime: &Path, profile_dir: &Path, bundle: bool) -> std::io::R
         "iconengines",
         "imageformats",
         "locales",
-    ] {
-        let source = runtime.join(name);
-        if source.is_dir() {
-            junction(&profile_dir.join(name), &source)?;
-        }
-    }
-    Ok(())
+    ]
+}
+
+fn is_runtime_binary(name: &std::ffi::OsStr) -> bool {
+    Path::new(name)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "dll" | "exe" | "pak" | "bin" | "dat"
+            )
+        })
 }
 
 fn stage_binaries(runtime: &Path, destination: &Path) -> std::io::Result<()> {
@@ -76,14 +132,8 @@ fn stage_binaries(runtime: &Path, destination: &Path) -> std::io::Result<()> {
             continue;
         }
         let name = entry.file_name();
-        let Some(ext) = Path::new(&name).extension().and_then(|ext| ext.to_str()) else {
-            continue;
-        };
         // CEF looks for pak/bin/dat files beside libcef.dll, which is staged next to the executable.
-        if !matches!(
-            ext.to_ascii_lowercase().as_str(),
-            "dll" | "exe" | "pak" | "bin" | "dat"
-        ) {
+        if !is_runtime_binary(&name) {
             continue;
         }
         let target = destination.join(&name);

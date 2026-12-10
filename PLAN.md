@@ -259,7 +259,7 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 
 2026-12-09 — The section 2 installer target of under 150 MB cannot include CEF. `libcef.dll` alone is about 214 MB. Revisit that target when our own install size is measured.
 
-2026-12-09 — GitHub Actions publishes an unsigned NSIS installer for the current user when a `v*` tag is pushed. The package includes the OBS 32.1.0 runtime and obs-browser, so it will be larger than the 150 MB target. It is not code-signed.
+2026-12-10 — GitHub Actions publishes an unsigned NSIS installer for the current user when a `v*` tag is pushed. A local build of 0.1.0 wrote `RustLabs_0.1.0_x64-setup.exe` at 119 MB, and the script includes `obs.dll` and `libcef.dll`. The installed folder is the uncompressed runtime, about 386 MB. The setup is not code-signed.
 
 2026-12-09 — Source properties come from libobs property metadata (`settings_snapshot_for` / `SettingsSchema::set`). Filters are added with `ObsContext::create_filter` and `apply_filter`. Removing a filter calls `obs_source_filter_remove` and hides it from the list; the wrapper still holds the guard until the source is destroyed. A custom frame-delay filter covers sources that draw their own picture, because the built-in async delay never sees those frames. Transform, crop, and lock use `SceneItemTrait`. Audio meters use `create_volume_meter` and are polled at 10 Hz. Studio logs go to `%LOCALAPPDATA%\RustLabs\logs`.
 
