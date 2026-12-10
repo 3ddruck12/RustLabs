@@ -1,0 +1,19 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "RustLabs",
+    "homepage": "https://github.com/JaredScar/RustLabs",
+    "shortDescription": "Windows streaming studio",
+    "longDescription": "RustLabs is a Windows streaming studio. The OBS engine runs in Rust.",
+    "icon": ["icons/icon.ico"],
+    "resources": {
+      "../../../obs-dist/32.1.0": ""
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

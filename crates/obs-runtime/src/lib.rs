@@ -8,6 +8,7 @@
 #[cfg(not(windows))]
 compile_error!("The RustLabs OBS runtime currently supports Windows. macOS comes after the Windows app is running.");
 
+mod delay_filter;
 mod error;
 mod logger;
 mod runtime;
@@ -15,8 +16,10 @@ mod session;
 mod types;
 
 pub use error::RuntimeError;
-pub use runtime::ObsRuntime;
+pub use runtime::{capture_titles, ObsRuntime};
 pub use types::{
-    CapabilitiesSnapshot, EncoderInfo, GameWindow, RecordingInfo, RuntimeConfig, StreamSettings,
+    AppliedFilter, AudioChannel, AudioLevel, CapabilitiesSnapshot, EncoderInfo, FieldOption,
+    FilterChoice, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig, SourceField,
+    SourceInspector, SourceTransform, StreamSettings, StudioHealth, StudioSnapshot, StudioSource,
     VideoEncoderChoice,
 };

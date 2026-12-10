@@ -29,9 +29,10 @@ pub(crate) fn humanize(raw: &str) -> String {
         return "NVIDIA NVENC didn't start. Update the GPU driver, or switch the encoder to x264."
             .into();
     }
-    if lower.contains("no available")
-        || lower.contains("no compatible")
-        || lower.contains("encoder")
+    if lower.contains("no available encoder")
+        || lower.contains("no compatible encoder")
+        || lower.contains("failed to create encoder")
+        || lower.contains("encoder not found")
     {
         return "No compatible video encoder is available for that output.".into();
     }

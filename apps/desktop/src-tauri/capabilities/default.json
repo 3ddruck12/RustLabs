@@ -2,5 +2,13 @@
   "identifier": "default",
   "description": "The main RustLabs window.",
   "windows": ["main"],
-  "permissions": ["core:default", "allow-set-preview-bounds"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "allow-set-preview-bounds"
+  ]
 }

@@ -258,3 +258,11 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 2026-12-09 — The preview spike is in `apps/desktop`. The popup follows the placeholder in CSS pixels times the window scale factor, and it hides when the main window is minimized or the placeholder has no size. On this machine the header stayed clear and the preview showed the captured display at 1248×720. Tauri 2.13 needs Rust 1.92 or newer; this machine is on 1.100.1.
 
 2026-12-09 — The section 2 installer target of under 150 MB cannot include CEF. `libcef.dll` alone is about 214 MB. Revisit that target when our own install size is measured.
+
+2026-12-09 — GitHub Actions publishes an unsigned NSIS installer for the current user when a `v*` tag is pushed. The package includes the OBS 32.1.0 runtime and obs-browser, so it will be larger than the 150 MB target. It is not code-signed.
+
+2026-12-09 — Source properties come from libobs property metadata (`settings_snapshot_for` / `SettingsSchema::set`). Filters are added with `ObsContext::create_filter` and `apply_filter`. Removing a filter calls `obs_source_filter_remove` and hides it from the list; the wrapper still holds the guard until the source is destroyed. A custom frame-delay filter covers sources that draw their own picture, because the built-in async delay never sees those frames. Transform, crop, and lock use `SceneItemTrait`. Audio meters use `create_volume_meter` and are polled at 10 Hz. Studio logs go to `%LOCALAPPDATA%\RustLabs\logs`.
+
+2026-12-09 — Headphone monitoring and sync offset use `ObsSourceAudioExt`. Live dropped-frame counts come from `ObsOutputStatisticsExt` on the RTMP output and are polled once a second. The wrapper has no `set_name`, so scenes stay under the name they were created with.
+
+2026-12-09 — The editor shell follows the Streamlabs Desktop arrangement: a top tab bar, a centered 16:9 program view, a mini feed, and a bottom dock of scenes, sources, and a horizontal mixer. Go Live sits on the bottom right. The tabs are Editor, Layouts, and Overlays. The other Streamlabs sections are separate products and are not in this app.

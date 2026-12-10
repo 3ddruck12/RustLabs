@@ -1,6 +1,7 @@
 /target
 /obs-dist
 /tools
+/mockups
 **/*.mp4
 **/*.mkv
 **/*.flv

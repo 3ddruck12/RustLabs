@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "allow-set-preview-bounds"
 description = "Lets the shell position the native preview over its placeholder."
-commands.allow = ["set_preview_bounds"]
+commands.allow = ["set_preview_bounds", "set_overlay_url", "studio_snapshot", "set_source_visible", "start_recording", "stop_recording", "start_stream", "stop_stream", "create_scene", "switch_scene", "set_studio_mode", "cut_to_program", "set_source_locked", "test_overlay", "delete_scene", "duplicate_scene", "add_source", "remove_source", "list_windows", "list_games", "set_audio_muted", "set_audio_volume", "set_audio_monitor", "set_audio_sync", "studio_health", "move_source", "place_source", "apply_template", "source_inspector", "set_source_field", "set_source_transform", "focus_source", "preview_selection", "add_source_filter", "remove_source_filter", "set_filter_field", "audio_levels", "undo", "redo"]

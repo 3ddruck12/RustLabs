@@ -48,6 +48,153 @@ pub struct RecordingInfo {
     pub video_encoder_id: String,
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioSource {
+    pub name: String,
+    pub kind: String,
+    pub visible: bool,
+    pub locked: bool,
+    /// Top-left of the drawn box, in canvas pixels.
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioChannel {
+    pub name: String,
+    pub muted: bool,
+    pub volume: f32,
+    /// `off`, `monitor` (headphones only), or `both`.
+    pub monitor: String,
+    pub sync_ms: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldOption {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceField {
+    pub name: String,
+    pub label: String,
+    pub kind: String,
+    pub value: String,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub step: Option<f64>,
+    pub suffix: Option<String>,
+    pub options: Vec<FieldOption>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceTransform {
+    pub x: f32,
+    pub y: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub rotation: f32,
+    pub crop_left: i32,
+    pub crop_top: i32,
+    pub crop_right: i32,
+    pub crop_bottom: i32,
+    pub locked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppliedFilter {
+    pub name: String,
+    pub id: String,
+    pub fields: Vec<SourceField>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterChoice {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceInspector {
+    pub name: String,
+    pub kind: String,
+    pub transform: Option<SourceTransform>,
+    pub fields: Vec<SourceField>,
+    pub filters: Vec<AppliedFilter>,
+    pub available_filters: Vec<FilterChoice>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioLevel {
+    pub name: String,
+    pub level: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioHealth {
+    pub reconnecting: bool,
+    pub dropped_frames: u64,
+    pub output_frames: u64,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioSnapshot {
+    pub scenes: Vec<String>,
+    pub scene_name: String,
+    pub program_scene: String,
+    pub studio_mode: bool,
+    pub sources: Vec<StudioSource>,
+    pub audio: Vec<AudioChannel>,
+    pub recording: bool,
+    pub streaming: bool,
+    pub recording_path: Option<String>,
+    pub canvas_width: u32,
+    pub canvas_height: u32,
+}
+
+/// The selection rectangle drawn over the preview. Coordinates are fractions of the canvas.
+#[derive(Clone, Debug)]
+pub struct PreviewFrame {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub shown: bool,
+    pub settled: bool,
+    pub name: String,
+    pub token: u64,
+}
+
+impl PreviewFrame {
+    pub fn hidden() -> Self {
+        Self {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+            shown: false,
+            settled: true,
+            name: String::new(),
+            token: 0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameWindow {
     pub title: String,

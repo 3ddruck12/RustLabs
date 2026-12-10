@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:installer": "tauri build --config src-tauri/tauri.release.conf.json --bundles nsis"
   },
   "private": true,
   "packageManager": "npm@10.9.2",

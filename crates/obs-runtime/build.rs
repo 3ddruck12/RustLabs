@@ -33,14 +33,23 @@ fn main() {
         .map(Path::to_path_buf)
         .expect("could not locate the Cargo profile directory from OUT_DIR");
 
-    stage_runtime(&runtime, &profile_dir).expect("failed to stage the OBS runtime");
+    // An installer build copies the runtime in as real files. A junction would
+    // make that copy write back into obs-dist, so release bundling skips them.
+    let bundle = env::var("RUSTLABS_BUNDLE").ok().as_deref() == Some("1")
+        || env::var("TAURI_CONFIG")
+            .ok()
+            .is_some_and(|config| config.contains("obs-dist/32.1.0"));
+    stage_runtime(&runtime, &profile_dir, bundle).expect("failed to stage the OBS runtime");
     let deps = profile_dir.join("deps");
     fs::create_dir_all(&deps).expect("failed to create deps directory");
     stage_binaries(&runtime, &deps).expect("failed to stage OBS binaries next to test executables");
 }
 
-fn stage_runtime(runtime: &Path, profile_dir: &Path) -> std::io::Result<()> {
+fn stage_runtime(runtime: &Path, profile_dir: &Path, bundle: bool) -> std::io::Result<()> {
     stage_binaries(runtime, profile_dir)?;
+    if bundle {
+        return Ok(());
+    }
     for name in [
         "data",
         "obs-plugins",

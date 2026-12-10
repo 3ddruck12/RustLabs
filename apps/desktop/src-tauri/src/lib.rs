@@ -3,7 +3,7 @@ mod preview;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use obs_runtime::{ObsRuntime, RuntimeConfig};
+use obs_runtime::{ObsRuntime, RuntimeConfig, SourceTransform, StreamSettings};
 use preview::{CssRect, Placement, PreviewPopup};
 use tauri::{AppHandle, Manager, State, WindowEvent};
 
@@ -33,16 +33,403 @@ fn set_preview_bounds(
     push_preview(&app, placement)
 }
 
-pub fn run() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,libobs=info".into()),
+#[tauri::command]
+fn studio_snapshot(state: State<AppState>) -> Result<obs_runtime::StudioSnapshot, String> {
+    state
+        .runtime
+        .studio_snapshot()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_source_visible(state: State<AppState>, name: String, visible: bool) -> Result<(), String> {
+    state
+        .runtime
+        .set_source_visible(&name, visible)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn start_recording(state: State<AppState>) -> Result<String, String> {
+    state
+        .runtime
+        .start_studio_recording()
+        .map(|info| info.path.display().to_string())
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn stop_recording(state: State<AppState>) -> Result<(), String> {
+    state
+        .runtime
+        .stop_recording()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn start_stream(
+    state: State<AppState>,
+    server: String,
+    key: String,
+    bitrate: u32,
+) -> Result<(), String> {
+    state
+        .runtime
+        .start_display_stream(StreamSettings {
+            server: &server,
+            key: &key,
+            video_bitrate_kbps: bitrate.clamp(500, 51_200),
+            prefer_hardware: true,
+        })
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn source_inspector(
+    state: State<AppState>,
+    name: String,
+) -> Result<obs_runtime::SourceInspector, String> {
+    state
+        .runtime
+        .source_inspector(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_source_field(
+    state: State<AppState>,
+    name: String,
+    field: String,
+    value: String,
+) -> Result<(), String> {
+    state
+        .runtime
+        .set_source_field(&name, &field, &value)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn focus_source(state: State<AppState>, name: String) -> Result<u64, String> {
+    state
+        .runtime
+        .focus_source(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn preview_selection(state: State<AppState>) -> (u64, String, bool) {
+    state.runtime.selection()
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn set_source_transform(
+    state: State<AppState>,
+    name: String,
+    x: f32,
+    y: f32,
+    scale_x: f32,
+    scale_y: f32,
+    rotation: f32,
+    crop_left: i32,
+    crop_top: i32,
+    crop_right: i32,
+    crop_bottom: i32,
+    locked: bool,
+) -> Result<(), String> {
+    state
+        .runtime
+        .set_source_transform(
+            &name,
+            SourceTransform {
+                x,
+                y,
+                scale_x,
+                scale_y,
+                rotation,
+                crop_left,
+                crop_top,
+                crop_right,
+                crop_bottom,
+                locked,
+            },
         )
-        .init();
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn add_source_filter(
+    state: State<AppState>,
+    name: String,
+    filter_id: String,
+) -> Result<String, String> {
+    state
+        .runtime
+        .add_source_filter(&name, &filter_id)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn remove_source_filter(
+    state: State<AppState>,
+    name: String,
+    filter_name: String,
+) -> Result<(), String> {
+    state
+        .runtime
+        .remove_source_filter(&name, &filter_name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_filter_field(
+    state: State<AppState>,
+    name: String,
+    filter_name: String,
+    field: String,
+    value: String,
+) -> Result<(), String> {
+    state
+        .runtime
+        .set_filter_field(&name, &filter_name, &field, &value)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn audio_levels(state: State<AppState>) -> Result<Vec<obs_runtime::AudioLevel>, String> {
+    state.runtime.audio_levels().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn undo(state: State<AppState>) -> Result<(), String> {
+    state.runtime.undo().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn redo(state: State<AppState>) -> Result<(), String> {
+    state.runtime.redo().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn stop_stream(state: State<AppState>) -> Result<(), String> {
+    state.runtime.stop_stream().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn create_scene(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .create_scene(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn switch_scene(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .switch_scene(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_studio_mode(state: State<AppState>, enabled: bool) -> Result<(), String> {
+    state
+        .runtime
+        .set_studio_mode(enabled)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn cut_to_program(state: State<AppState>) -> Result<(), String> {
+    state
+        .runtime
+        .cut_to_program()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_source_locked(state: State<AppState>, name: String, locked: bool) -> Result<(), String> {
+    state
+        .runtime
+        .set_source_locked(&name, locked)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn test_overlay(state: State<AppState>) -> Result<(), String> {
+    state.runtime.test_overlay().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn delete_scene(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .delete_scene(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn duplicate_scene(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .duplicate_scene(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+async fn add_source(
+    state: State<'_, AppState>,
+    kind: String,
+    name: String,
+    detail: String,
+) -> Result<(), String> {
+    // The future is polled off the UI thread. Game and window capture look up
+    // windows with SendMessage, which deadlocks if the UI thread is waiting.
+    state
+        .runtime
+        .add_source(&kind, &name, &detail)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn remove_source(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .remove_source(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+async fn list_windows() -> Result<Vec<String>, String> {
+    lookup_windows(false).await
+}
+
+#[tauri::command]
+async fn list_games() -> Result<Vec<String>, String> {
+    lookup_windows(true).await
+}
+
+async fn lookup_windows(game: bool) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || obs_runtime::capture_titles(game))
+        .await
+        .map_err(|_| "Couldn't look up windows.".to_string())?
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn move_source(state: State<AppState>, name: String, direction: String) -> Result<(), String> {
+    state
+        .runtime
+        .move_source(&name, &direction)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn place_source(state: State<AppState>, name: String, placement: String) -> Result<(), String> {
+    state
+        .runtime
+        .place_source(&name, &placement)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn apply_template(state: State<AppState>, template: String) -> Result<(), String> {
+    state
+        .runtime
+        .apply_template(&template)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_audio_muted(state: State<AppState>, name: String, muted: bool) -> Result<(), String> {
+    state
+        .runtime
+        .set_audio_muted(&name, muted)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_audio_volume(state: State<AppState>, name: String, volume: f32) -> Result<(), String> {
+    state
+        .runtime
+        .set_audio_volume(&name, volume)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_audio_monitor(state: State<AppState>, name: String, mode: String) -> Result<(), String> {
+    state
+        .runtime
+        .set_audio_monitor(&name, &mode)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_audio_sync(state: State<AppState>, name: String, sync_ms: i32) -> Result<(), String> {
+    state
+        .runtime
+        .set_audio_sync(&name, sync_ms)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn studio_health(state: State<AppState>) -> Result<obs_runtime::StudioHealth, String> {
+    state.runtime.studio_health().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
+    state
+        .runtime
+        .set_overlay_url(&url)
+        .map_err(|err| err.to_string())
+}
+
+pub fn run() {
+    init_logging();
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![set_preview_bounds])
+        .invoke_handler(tauri::generate_handler![
+            set_preview_bounds,
+            set_overlay_url,
+            studio_snapshot,
+            set_source_visible,
+            start_recording,
+            stop_recording,
+            start_stream,
+            stop_stream,
+            create_scene,
+            switch_scene,
+            set_studio_mode,
+            cut_to_program,
+            set_source_locked,
+            test_overlay,
+            delete_scene,
+            duplicate_scene,
+            add_source,
+            remove_source,
+            list_windows,
+            list_games,
+            set_audio_muted,
+            set_audio_volume,
+            set_audio_monitor,
+            set_audio_sync,
+            studio_health,
+            move_source,
+            place_source,
+            apply_template,
+            source_inspector,
+            set_source_field,
+            set_source_transform,
+            focus_source,
+            preview_selection,
+            add_source_filter,
+            remove_source_filter,
+            set_filter_field,
+            audio_levels,
+            undo,
+            redo
+        ])
         .setup(|app| {
             let runtime = ObsRuntime::start(RuntimeConfig::default())?;
             let window = app
@@ -51,6 +438,8 @@ pub fn run() {
             let owner = window.hwnd().map_err(|err| err.to_string())?;
             let owner = owner.0 as isize;
             let popup = PreviewPopup::create(owner)?;
+            popup.watch_frame(runtime.preview_frame());
+            popup.on_pointer(runtime.pointer_bridge());
             app.manage(AppState {
                 runtime,
                 owner,
@@ -73,6 +462,32 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("RustLabs failed to start");
+}
+
+fn init_logging() {
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+
+    let log_dir = std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("RustLabs")
+        .join("logs");
+    let _ = std::fs::create_dir_all(&log_dir);
+    let file = tracing_appender::rolling::daily(log_dir, "rustlabs.log");
+    let (writer, guard) = tracing_appender::non_blocking(file);
+    std::mem::forget(guard);
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "info,libobs=info".into());
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer())
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(writer),
+        )
+        .init();
 }
 
 fn place_bounds(

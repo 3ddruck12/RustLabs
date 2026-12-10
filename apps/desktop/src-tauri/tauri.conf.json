@@ -14,10 +14,15 @@
       {
         "label": "main",
         "title": "RustLabs",
-        "width": 1280,
-        "height": 800,
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "maximized": true,
         "resizable": true,
-        "backgroundColor": "#121212"
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#0c1b24"
       }
     ],
     "security": {
