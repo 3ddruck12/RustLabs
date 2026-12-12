@@ -116,6 +116,11 @@ const GERMAN: Record<string, string> = {
   'Unlock': 'Entsperren',
   'Audio settings': 'Audio-Einstellungen',
   'Search': 'Suche',
+  'Add to': 'Hinzufügen zu',
+  'Looking for': 'Suche nach',
+  'games': 'Spielen',
+  'windows': 'Fenstern',
+  'The rest of the studio stays usable.': 'Der Rest des Studios bleibt nutzbar.',
 
   // Window controls and tooltips
   'Studio': 'Studio',

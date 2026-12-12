@@ -783,7 +783,7 @@
           @if (needsDetail()) {
             @if (draftKind() === 'window' || draftKind() === 'game') {
               @if (choicesLoading()) {
-                <p class="hint">Looking for {{ draftKind() === 'game' ? 'games' : 'windows' }}… The rest of the studio stays usable.</p>
+                <p class="hint">{{ 'Looking for' | t }} {{ (draftKind() === 'game' ? 'games' : 'windows') | t }}… {{ 'The rest of the studio stays usable.' | t }}</p>
               } @else if (choices().length === 0) {
                 <p class="hint">
                   @if (draftKind() === 'game') {
@@ -813,7 +813,7 @@
           @if (dialogError()) {
             <p class="error">{{ dialogError() }}</p>
           }
-          <button type="submit" class="golive">Add to {{ sceneName() }}</button>
+          <button type="submit" class="golive">{{ 'Add to' | t }} {{ sceneName() }}</button>
         </form>
       }
     </div>
