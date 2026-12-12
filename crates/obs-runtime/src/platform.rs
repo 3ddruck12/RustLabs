@@ -232,6 +232,15 @@ mod linux {
         prepend_path("PATH", &[profile, plugins.as_path()]);
         prepend_path("LD_LIBRARY_PATH", &[profile, plugins.as_path()]);
 
+        // Packaged AppImages keep libobs in the multiarch directory. libobs also
+        // dlopens libobs-opengl.so by name, so that directory must be on the path.
+        if let Some(prefix) = dir.parent() {
+            let arch = prefix.join("lib").join(linux_lib_triple());
+            if arch.is_dir() {
+                prepend_path("LD_LIBRARY_PATH", &[arch.as_path()]);
+            }
+        }
+
         // A packaged build keeps the runtime in /usr/lib/rustlabs-obs (or the AppImage
         // equivalent). Make its helper binaries and libraries reachable too.
         if let Some(root) = std::env::var_os("RUSTLABS_OBS_ROOT").map(PathBuf::from) {
@@ -273,6 +282,14 @@ mod linux {
     fn wayland_session() -> bool {
         std::env::var_os("WAYLAND_DISPLAY").is_some()
             || std::env::var("XDG_SESSION_TYPE").is_ok_and(|value| value == "wayland")
+    }
+
+    fn linux_lib_triple() -> &'static str {
+        match std::env::consts::ARCH {
+            "aarch64" => "aarch64-linux-gnu",
+            "arm" => "arm-linux-gnueabihf",
+            _ => "x86_64-linux-gnu",
+        }
     }
 
     fn picker_window() -> ListedWindow {
