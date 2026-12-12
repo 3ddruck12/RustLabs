@@ -161,7 +161,6 @@ impl Session {
         config: &RuntimeConfig,
         frame: Arc<Mutex<PreviewFrame>>,
     ) -> Result<Self, RuntimeError> {
-        platform::prepare_runtime_environment();
         std::fs::create_dir_all(&config.module_config_dir).map_err(|err| {
             RuntimeError::message(format!(
                 "Couldn't create the OBS module config folder: {err}"
@@ -3211,7 +3210,7 @@ fn parse_field(kind: &PropertyKind, value: &str) -> Result<PropertyValue, Runtim
             let face = parsed
                 .get("face")
                 .and_then(|item| item.as_str())
-                .unwrap_or("Segoe UI");
+                .unwrap_or(platform::font_face());
             let style = parsed
                 .get("style")
                 .and_then(|item| item.as_str())
