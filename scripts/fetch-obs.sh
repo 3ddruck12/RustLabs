@@ -95,6 +95,7 @@ fetch_linux() {
 
   if [[ -d "$marker" && "$FORCE" != 1 ]]; then
     echo "OBS $VERSION is already present at $DEST"
+    trim_linux_libs
     return
   fi
 
@@ -118,8 +119,20 @@ fetch_linux() {
   fi
 
   printf '%s\n' "$VERSION" > "$DEST/.version"
+  trim_linux_libs
   echo "Extracted OBS $VERSION to $DEST"
   echo "The Linux package already includes obs-browser and CEF."
+}
+
+# linuxdeploy scans every ELF file in the AppDir. Keep a flat library directory
+# without the plugin tree so the AppImage build only sees libobs itself.
+trim_linux_libs() {
+  local libs="$DEST/lib/x86_64-linux-gnu"
+  local slim="$DEST/lib/x86_64-linux-gnu-libs"
+  [[ -d "$libs" ]] || return 0
+  rm -rf "$slim"
+  mkdir -p "$slim"
+  find "$libs" -maxdepth 1 -name '*.so*' -exec cp -a {} "$slim"/ \;
 }
 
 extract_deb() {

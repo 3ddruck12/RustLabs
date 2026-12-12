@@ -6,6 +6,7 @@ fn main() {
         "-Wl,-rpath,$ORIGIN/obs-plugins/64bit",
         "-Wl,-rpath,$ORIGIN/../lib/rustlabs-obs",
         "-Wl,-rpath,$ORIGIN/../lib",
+        "-Wl,-rpath,$ORIGIN/../lib/x86_64-linux-gnu",
     ] {
         println!("cargo:rustc-link-arg={arg}");
     }
