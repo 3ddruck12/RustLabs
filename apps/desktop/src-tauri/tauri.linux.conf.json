@@ -92,7 +92,8 @@
           "/usr/lib/rustlabs-obs": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu",
           "/usr/lib/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
           "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
-          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux"
+          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux",
+          "/usr/bin/obs-nvenc-test": "../../../scripts/linux/obs-nvenc-test"
         }
       },
       "appimage": {
@@ -102,7 +103,8 @@
           "/usr/share/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
           "/usr/share/rustlabs-obs/obs-plugins": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/obs-plugins",
           "/usr/share/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
-          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux"
+          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux",
+          "/usr/bin/obs-nvenc-test": "../../../scripts/linux/obs-nvenc-test"
         }
       }
     }

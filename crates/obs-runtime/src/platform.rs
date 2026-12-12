@@ -246,7 +246,6 @@ mod linux {
         if let Some(root) = std::env::var_os("RUSTLABS_OBS_ROOT").map(PathBuf::from) {
             let bin = root.join("bin");
             let plugins = root.join("obs-plugins");
-            prepend_path("PATH", &[bin.as_path()]);
             prepend_path("LD_LIBRARY_PATH", &[root.as_path(), plugins.as_path()]);
             make_executable(&bin.join("obs-ffmpeg-mux"));
             make_executable(&bin.join("obs-nvenc-test"));
