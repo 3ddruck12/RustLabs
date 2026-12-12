@@ -143,6 +143,28 @@ patch_rpaths() {
   if [[ -f "$DEST/bin/obs-ffmpeg-mux" ]]; then
     patchelf --set-rpath '$ORIGIN/..' "$DEST/bin/obs-ffmpeg-mux"
   fi
+
+  # Plugins are flat files, but some of them import libobs-frontend-api or
+  # libobs-scripting. Keep those in a deps subdirectory so the OBS module
+  # loader does not try to load them as plugins, and point every plugin's
+  # RUNPATH there.
+  local plugins="$libs/obs-plugins"
+  if [[ -d "$plugins" ]]; then
+    mkdir -p "$plugins/deps"
+    for name in libobs.so.30 libobs-scripting.so.30 libobs-frontend-api.so.30; do
+      if [[ -f "$libs/$name" ]]; then
+        cp -a "$libs/$name" "$plugins/deps/$name"
+      fi
+    done
+    while IFS= read -r plugin; do
+      local rpath
+      rpath="$(patchelf --print-rpath "$plugin")"
+      case "$rpath" in
+        *'$ORIGIN/deps'*) ;;
+        *) patchelf --set-rpath "\$ORIGIN/deps${rpath:+:$rpath}" "$plugin" ;;
+      esac
+    done < <(find "$plugins" -maxdepth 1 -type f -name '*.so' -print)
+  fi
 }
 
 # linuxdeploy scans every ELF file in the AppDir. Keep a flat library directory
