@@ -1,3 +1,7 @@
+#[cfg(windows)]
+mod preview;
+#[cfg(target_os = "linux")]
+#[path = "preview_linux.rs"]
 mod preview;
 
 use std::sync::Mutex;
@@ -385,7 +389,43 @@ fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
+#[cfg(target_os = "linux")]
+fn point_obs_at_bundled_runtime(app: &tauri::App) {
+    let mut candidates = Vec::new();
+    if let Some(appdir) = std::env::var_os("APPDIR") {
+        candidates.push(std::path::PathBuf::from(appdir).join("usr/lib/rustlabs-obs"));
+    }
+    candidates.push(std::path::PathBuf::from("/usr/lib/rustlabs-obs"));
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        candidates.push(resource_dir.join("obs-dist/32.1.0"));
+        candidates.push(resource_dir);
+    }
+    for candidate in candidates {
+        if candidate.join("share/libobs").is_dir() || candidate.join("share/obs/libobs").is_dir() {
+            std::env::set_var("RUSTLABS_OBS_ROOT", &candidate);
+            tracing::info!(path = %candidate.display(), "using the bundled OBS runtime");
+            return;
+        }
+    }
+}
+
+/// Linux defaults to X11, including XWayland on a Wayland desktop. That keeps the native
+/// preview and XComposite window capture usable. Set `RUSTLABS_LINUX_BACKEND=wayland` to
+/// opt into PipeWire capture; the preview is then unavailable.
+pub fn configure_linux_backend() {
+    #[cfg(target_os = "linux")]
+    {
+        let requested = std::env::var("RUSTLABS_LINUX_BACKEND").unwrap_or_else(|_| "x11".into());
+        if requested != "wayland" && std::env::var_os("DISPLAY").is_some() {
+            std::env::set_var("GDK_BACKEND", "x11");
+            std::env::remove_var("WAYLAND_DISPLAY");
+            std::env::set_var("XDG_SESSION_TYPE", "x11");
+        }
+    }
+}
+
 pub fn run() {
+    configure_linux_backend();
     init_logging();
 
     tauri::Builder::default()
@@ -431,12 +471,21 @@ pub fn run() {
             redo
         ])
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            point_obs_at_bundled_runtime(app);
+
             let runtime = ObsRuntime::start(RuntimeConfig::default())?;
             let window = app
                 .get_webview_window("main")
                 .ok_or("The main window is missing.")?;
-            let owner = window.hwnd().map_err(|err| err.to_string())?;
-            let owner = owner.0 as isize;
+            #[cfg(windows)]
+            let owner = {
+                let owner = window.hwnd().map_err(|err| err.to_string())?;
+                owner.0 as isize
+            };
+            // The Linux preview owns an X11 popup and positions it from the window origin.
+            #[cfg(target_os = "linux")]
+            let owner = 0isize;
             let popup = PreviewPopup::create(owner)?;
             popup.watch_frame(runtime.preview_frame());
             popup.on_pointer(runtime.pointer_bridge());
@@ -468,11 +517,7 @@ fn init_logging() {
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
 
-    let log_dir = std::env::var_os("LOCALAPPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("RustLabs")
-        .join("logs");
+    let log_dir = obs_runtime::data_dir().join("logs");
     let _ = std::fs::create_dir_all(&log_dir);
     let file = tracing_appender::rolling::daily(log_dir, "rustlabs.log");
     let (writer, guard) = tracing_appender::non_blocking(file);
@@ -502,6 +547,11 @@ fn place_bounds(
         .get_webview_window("main")
         .ok_or("The main window is missing.")?;
     let scale = window.scale_factor().map_err(|err| err.to_string())?;
+    let minimized = window.is_minimized().unwrap_or(false);
+    let origin = window
+        .inner_position()
+        .map(|position| (position.x, position.y))
+        .unwrap_or((0, 0));
     let mut preview = state
         .preview
         .lock()
@@ -512,7 +562,7 @@ fn place_bounds(
         width,
         height,
     });
-    Ok(preview.place(state.owner, scale))
+    Ok(preview.place(state.owner, scale, origin.0, origin.1, minimized))
 }
 
 fn reapply(app: &AppHandle) {
@@ -530,11 +580,16 @@ fn place_current(app: &AppHandle) -> Result<Placement, String> {
         .get_webview_window("main")
         .ok_or("The main window is missing.")?;
     let scale = window.scale_factor().map_err(|err| err.to_string())?;
+    let minimized = window.is_minimized().unwrap_or(false);
+    let origin = window
+        .inner_position()
+        .map(|position| (position.x, position.y))
+        .unwrap_or((0, 0));
     let mut preview = state
         .preview
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    Ok(preview.place(state.owner, scale))
+    Ok(preview.place(state.owner, scale, origin.0, origin.1, minimized))
 }
 
 fn push_preview(app: &AppHandle, placement: Placement) -> Result<(), String> {

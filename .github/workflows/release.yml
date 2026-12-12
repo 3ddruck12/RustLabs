@@ -84,3 +84,76 @@ jobs:
             Unsigned Windows installer for the current user.
             Windows SmartScreen warns on the first launch because this build is not code-signed.
             The installer includes the OBS 32.1.0 runtime and the browser plugin used by alert boxes.
+
+  linux-packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LIBOBS_PATH: ${{ github.workspace }}/obs-dist/32.1.0/lib/x86_64-linux-gnu
+      RUSTLABS_OBS_ROOT: ${{ github.workspace }}/obs-dist/32.1.0
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libxdo-dev libglib2.0-dev
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+
+      - name: Fetch the OBS 32.1.0 runtime
+        run: ./scripts/fetch-obs.sh --linux
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build the deb and AppImage
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/desktop
+        run: npm run build:linux
+
+      - name: Upload the Linux packages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RustLabs-linux-packages
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          args: --config src-tauri/tauri.linux.conf.json --bundles deb,appimage
+          tagName: ${{ github.ref_name }}
+          releaseName: RustLabs ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
+          releaseBody: |
+            Linux packages for the current user.
+            The deb targets Ubuntu 24.04 and the AppImage is a portable build.
+            Both include the OBS 32.1.0 runtime and the browser source used by alert boxes.
+            The AppImage still needs the OBS runtime's system libraries; see README.md.
