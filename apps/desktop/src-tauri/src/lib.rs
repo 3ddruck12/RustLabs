@@ -393,9 +393,11 @@ fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
 fn point_obs_at_bundled_runtime(app: &tauri::App) {
     let mut candidates = Vec::new();
     if let Some(appdir) = std::env::var_os("APPDIR") {
-        candidates.push(std::path::PathBuf::from(appdir).join("usr/lib/rustlabs-obs"));
+        candidates.push(std::path::PathBuf::from(&appdir).join("usr/lib/rustlabs-obs"));
+        candidates.push(std::path::PathBuf::from(appdir).join("usr/share/rustlabs-obs"));
     }
     candidates.push(std::path::PathBuf::from("/usr/lib/rustlabs-obs"));
+    candidates.push(std::path::PathBuf::from("/usr/share/rustlabs-obs"));
     if let Ok(resource_dir) = app.path().resource_dir() {
         candidates.push(resource_dir.join("obs-dist/32.1.0"));
         candidates.push(resource_dir);

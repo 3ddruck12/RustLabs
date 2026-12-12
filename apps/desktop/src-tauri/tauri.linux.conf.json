@@ -77,12 +77,9 @@
         "bundleMediaFramework": false,
         "files": {
           "/usr/lib/x86_64-linux-gnu": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu-libs",
-          "/usr/lib/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
-          "/usr/lib/rustlabs-obs/obs-plugins": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/obs-plugins",
-          "/usr/lib/rustlabs-obs/obs-plugins/libobs.so.30": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/libobs.so.30",
-          "/usr/lib/rustlabs-obs/obs-plugins/libobs-frontend-api.so.30": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/libobs-frontend-api.so.30",
-          "/usr/lib/rustlabs-obs/obs-plugins/libobs-scripting.so.30": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/libobs-scripting.so.30",
-          "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
+          "/usr/share/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
+          "/usr/share/rustlabs-obs/obs-plugins": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/obs-plugins",
+          "/usr/share/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
           "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux"
         }
       }
