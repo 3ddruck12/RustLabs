@@ -114,7 +114,16 @@ impl PreviewPopup {
     }
 
     /// Moves the popup to the placeholder. `scale` converts CSS pixels to physical pixels.
-    pub fn place(&mut self, owner: isize, scale: f64) -> Placement {
+    /// `origin` and `minimized` are supplied by the Linux window; Windows derives them
+    /// from the owner handle itself.
+    pub fn place(
+        &mut self,
+        owner: isize,
+        scale: f64,
+        _origin_x: i32,
+        _origin_y: i32,
+        _minimized: bool,
+    ) -> Placement {
         let hwnd = self.hwnd;
         let Some(css) = self.css else {
             return Placement {

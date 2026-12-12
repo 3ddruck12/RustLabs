@@ -4,9 +4,6 @@
 //! about the studio model. Windows uses libobs' DirectShow/DXGI/Game Capture plugins.
 //! Linux uses the X11 or PipeWire capture plugins that ship with OBS.
 
-#[cfg(windows)]
-use crate::error::engine;
-
 /// A window the capture picker can offer.
 #[derive(Debug, Clone)]
 pub(crate) struct ListedWindow {
