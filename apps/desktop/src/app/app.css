@@ -698,6 +698,25 @@ select:focus {
   white-space: nowrap;
 }
 
+.lang-btn {
+  height: 24px;
+  min-width: 30px;
+  margin-right: 14px;
+  padding: 0 7px;
+  border: 1px solid #2c3540;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b98a5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.lang-btn:hover {
+  border-color: var(--green);
+  color: #e6edf3;
+}
+
 .toggle input,
 .switch input {
   width: 32px;
