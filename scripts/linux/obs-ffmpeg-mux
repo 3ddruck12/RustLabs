@@ -1,0 +1,6 @@
+#!/bin/sh
+# libobs expects obs-ffmpeg-mux next to the executable and refuses to start when it
+# cannot create that link. The packaged app cannot write to /usr/bin, so this
+# wrapper is installed there instead and forwards to the bundled helper.
+root="${APPDIR:-/usr}/lib/rustlabs-obs"
+exec "$root/bin/obs-ffmpeg-mux" "$@"

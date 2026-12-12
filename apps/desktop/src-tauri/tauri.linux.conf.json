@@ -69,7 +69,8 @@
         "files": {
           "/usr/lib/rustlabs-obs": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu",
           "/usr/lib/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
-          "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin"
+          "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
+          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux"
         }
       },
       "appimage": {
@@ -78,7 +79,8 @@
           "/usr/lib": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu",
           "/usr/lib/rustlabs-obs/share": "../../../obs-dist/32.1.0/share/obs",
           "/usr/lib/rustlabs-obs/obs-plugins": "../../../obs-dist/32.1.0/lib/x86_64-linux-gnu/obs-plugins",
-          "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin"
+          "/usr/lib/rustlabs-obs/bin": "../../../obs-dist/32.1.0/bin",
+          "/usr/bin/obs-ffmpeg-mux": "../../../scripts/linux/obs-ffmpeg-mux"
         }
       }
     }
