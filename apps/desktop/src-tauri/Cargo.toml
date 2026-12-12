@@ -21,7 +21,7 @@ tauri-build = { version = "2", features = [] }
 obs-runtime = { path = "../../../crates/obs-runtime" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["image-png"] }
 tracing = { workspace = true }
 tracing-appender = { workspace = true }
 tracing-subscriber = { workspace = true }

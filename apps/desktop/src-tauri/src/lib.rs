@@ -489,6 +489,9 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             let owner = 0isize;
             let popup = PreviewPopup::create(owner)?;
+            if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) {
+                let _ = window.set_icon(icon);
+            }
             popup.watch_frame(runtime.preview_frame());
             popup.on_pointer(runtime.pointer_bridge());
             app.manage(AppState {
