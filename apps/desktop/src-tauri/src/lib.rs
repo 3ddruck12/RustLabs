@@ -426,6 +426,55 @@ pub fn configure_linux_backend() {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn install_appimage_desktop_entry(_app: &tauri::App) {
+    use std::path::PathBuf;
+
+    // Running an AppImage directly does not register its .desktop file. Cinnamon
+    // and similar panels group windows through that file, so without it the
+    // RustLabs window gets a generic icon even though _NET_WM_ICON is set.
+    let Some(appimage) = std::env::var_os("APPIMAGE") else {
+        return;
+    };
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+        .unwrap_or_else(std::env::temp_dir);
+    let apps = data_home.join("applications");
+    let icons = data_home.join("icons/hicolor/256x256/apps");
+    if std::fs::create_dir_all(&apps).is_err() || std::fs::create_dir_all(&icons).is_err() {
+        return;
+    }
+
+    let icon = icons.join("rustlabs-desktop.png");
+    if std::fs::write(&icon, include_bytes!("../icons/icon.png")).is_err() {
+        return;
+    }
+
+    let exec = appimage
+        .to_string_lossy()
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    let entry = format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=RustLabs\n\
+         Comment=Linux streaming studio\n\
+         Exec=\"{exec}\" %U\n\
+         Icon={}\n\
+         Terminal=false\n\
+         StartupWMClass=rustlabs-desktop\n\
+         Categories=AudioVideo;Video;\n",
+        icon.display()
+    );
+    let path = apps.join("rustlabs-desktop.desktop");
+    if std::fs::write(&path, entry).is_ok() {
+        let _ = std::process::Command::new("update-desktop-database")
+            .arg(&apps)
+            .status();
+    }
+}
+
 pub fn run() {
     configure_linux_backend();
     init_logging();
@@ -489,9 +538,8 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             let owner = 0isize;
             let popup = PreviewPopup::create(owner)?;
-            if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) {
-                let _ = window.set_icon(icon);
-            }
+            #[cfg(target_os = "linux")]
+            install_appimage_desktop_entry(app);
             popup.watch_frame(runtime.preview_frame());
             popup.on_pointer(runtime.pointer_bridge());
             app.manage(AppState {
