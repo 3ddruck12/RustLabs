@@ -9,7 +9,7 @@
     "test": "ng test",
     "tauri": "tauri",
     "build:installer": "tauri build --config src-tauri/tauri.release.conf.json --bundles nsis",
-    "build:linux": "tauri build --config src-tauri/tauri.linux.conf.json --bundles deb,appimage"
+    "build:linux": "bash ../../scripts/build-linux.sh"
   },
   "private": true,
   "packageManager": "npm@10.9.2",
