@@ -96,6 +96,7 @@ fetch_linux() {
   if [[ -d "$marker" && "$FORCE" != 1 ]]; then
     echo "OBS $VERSION is already present at $DEST"
     trim_linux_libs
+    patch_rpaths
     return
   fi
 
@@ -120,8 +121,28 @@ fetch_linux() {
 
   printf '%s\n' "$VERSION" > "$DEST/.version"
   trim_linux_libs
+  patch_rpaths
   echo "Extracted OBS $VERSION to $DEST"
   echo "The Linux package already includes obs-browser and CEF."
+}
+
+# libobs loads libobs-opengl.so and libobs-scripting.so with dlopen(). glibc
+# caches LD_LIBRARY_PATH at process start, so changing it at runtime is too late.
+# Giving libobs an $ORIGIN rpath makes those lookups independent of the launcher.
+patch_rpaths() {
+  if ! command -v patchelf >/dev/null 2>&1; then
+    echo "patchelf is missing; libobs may not find libobs-opengl.so at runtime." >&2
+    return 0
+  fi
+  local libs="$DEST/lib/x86_64-linux-gnu"
+  for name in libobs.so.30 libobs-opengl.so.30 libobs-scripting.so.30 libobs-frontend-api.so.30; do
+    if [[ -f "$libs/$name" ]]; then
+      patchelf --set-rpath '$ORIGIN' "$libs/$name"
+    fi
+  done
+  if [[ -f "$DEST/bin/obs-ffmpeg-mux" ]]; then
+    patchelf --set-rpath '$ORIGIN/..' "$DEST/bin/obs-ffmpeg-mux"
+  fi
 }
 
 # linuxdeploy scans every ELF file in the AppDir. Keep a flat library directory

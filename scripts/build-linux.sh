@@ -19,6 +19,12 @@ export RUSTLABS_OBS_ROOT="$RUNTIME"
 export LIBOBS_PATH="${LIBOBS_PATH:-$LIBDIR}"
 export LD_LIBRARY_PATH="$LIBDIR:$LIBDIR/obs-plugins${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
+if ! command -v patchelf >/dev/null 2>&1; then
+  echo "patchelf is required to make the bundled libobs find libobs-opengl.so." >&2
+  exit 1
+fi
+patchelf --set-rpath '$ORIGIN' "$LIBDIR/libobs.so.30"
+
 cd "$ROOT/apps/desktop"
 exec npx tauri build \
   --config src-tauri/tauri.linux.conf.json \

@@ -103,6 +103,7 @@ struct SceneSlot {
 pub(crate) struct Session {
     preview: Option<ObsDisplayRef>,
     display_scene: Option<ObsSceneRef>,
+    display_scene_error: Option<String>,
     overlay_browser: Option<ObsSourceRef>,
     overlay_item: Option<ObsSceneItemRef<ObsSourceRef>>,
     scenes: Vec<SceneSlot>,
@@ -198,6 +199,7 @@ impl Session {
         Ok(Self {
             preview: None,
             display_scene: None,
+            display_scene_error: None,
             overlay_browser: None,
             overlay_item: None,
             scenes: Vec::new(),
@@ -429,6 +431,9 @@ impl Session {
         if let Some(scene) = &self.display_scene {
             return Ok(scene.clone());
         }
+        if let Some(error) = &self.display_scene_error {
+            return Err(RuntimeError::message(error.clone()));
+        }
         if self.try_restore_collection()? {
             return Ok(self
                 .display_scene
@@ -436,7 +441,13 @@ impl Session {
                 .expect("restored collection has a scene"));
         }
         let mut scene = self.context.scene("Display", Some(0)).map_err(engine)?;
-        platform::add_display_source(&mut self.context, &mut scene, "Display Capture")?;
+        if let Err(err) =
+            platform::add_display_source(&mut self.context, &mut scene, "Display Capture")
+        {
+            // Keep the UI from creating a new "Display" scene on every poll.
+            self.display_scene_error = Some(err.to_string());
+            return Err(err);
+        }
         let mut sources = vec![SourceSlot {
             name: "Display Capture".to_string(),
             kind: "display".to_string(),
@@ -3361,7 +3372,9 @@ fn linux_startup_paths() -> Option<StartupPaths> {
         if let Some((plugins, data)) = layout {
             return Some(StartupPaths::new(
                 ObsPath::new(&data.join("libobs").to_string_lossy()),
-                ObsPath::new(&format!("{}/%module%", plugins.display())),
+                // OBS plugins are flat .so files in one directory on Linux. A
+                // %module% here would make libobs look for per-module folders.
+                ObsPath::new(&plugins.to_string_lossy()),
                 ObsPath::new(&format!("{}/%module%", data.join("obs-plugins").display())),
             ));
         }
@@ -3370,10 +3383,7 @@ fn linux_startup_paths() -> Option<StartupPaths> {
         if root.join("data/libobs").is_dir() {
             return Some(StartupPaths::new(
                 ObsPath::new(&root.join("data/libobs").to_string_lossy()),
-                ObsPath::new(&format!(
-                    "{}/%module%",
-                    root.join("obs-plugins/64bit").display()
-                )),
+                ObsPath::new(&root.join("obs-plugins/64bit").to_string_lossy()),
                 ObsPath::new(&format!(
                     "{}/%module%",
                     root.join("data/obs-plugins").display()
