@@ -61,23 +61,24 @@ mod windows {
         window_id: &str,
         game: bool,
     ) -> Result<(), RuntimeError> {
-        let item = if game {
-            context
+        if game {
+            let item = context
                 .source_builder::<GameCaptureSourceBuilder, _>(name)
                 .map_err(engine)?
                 .set_capture_mode(ObsGameCaptureMode::CaptureSpecificWindow)
                 .set_window_raw(window_id)
                 .add_to_scene(scene)
-                .map_err(engine)?
+                .map_err(engine)?;
+            item.fit_source_to_screen().map_err(engine).map(|_| ())
         } else {
-            context
+            let item = context
                 .source_builder::<WindowCaptureSourceBuilder, _>(name)
                 .map_err(engine)?
                 .set_window_raw(window_id)
                 .add_to_scene(scene)
-                .map_err(engine)?
-        };
-        item.fit_source_to_screen().map_err(engine).map(|_| ())
+                .map_err(engine)?;
+            item.fit_source_to_screen().map_err(engine).map(|_| ())
+        }
     }
 
     pub(crate) fn capture_windows(game: bool) -> Result<Vec<ListedWindow>, RuntimeError> {

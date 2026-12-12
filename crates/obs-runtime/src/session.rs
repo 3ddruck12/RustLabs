@@ -177,15 +177,16 @@ impl Session {
             .build();
 
         let module_config = config.module_config_dir.to_string_lossy().to_string();
-        let mut startup = StartupInfo::new()
+        let startup = StartupInfo::new()
             .set_video_info(video)
             .set_logger(Box::new(TracingObsLogger))
             .set_module_config_path(ObsPath::new(&module_config));
 
         #[cfg(target_os = "linux")]
-        if let Some(paths) = linux_startup_paths() {
-            startup = startup.set_startup_paths(paths);
-        }
+        let startup = match linux_startup_paths() {
+            Some(paths) => startup.set_startup_paths(paths),
+            None => startup,
+        };
 
         let context = startup.start().map_err(engine)?;
         tracing::info!(
