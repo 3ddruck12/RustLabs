@@ -25,6 +25,14 @@ if ! command -v patchelf >/dev/null 2>&1; then
 fi
 patchelf --set-rpath '$ORIGIN' "$LIBDIR/libobs.so.30"
 
+# linuxdeploy resolves the Debian alternatives symlinks to their current target.
+# OBS modules ask for the generic SONAMEs, so keep those names in the AppImage.
+for lib in libsrt.so.1.5 libmbedtls.so.14 libmbedx509.so.2 libmbedcrypto.so.7; do
+  if [[ -e "/usr/lib/x86_64-linux-gnu/$lib" ]]; then
+    cp -L "/usr/lib/x86_64-linux-gnu/$lib" "$RUNTIME/lib/x86_64-linux-gnu-libs/$lib"
+  fi
+done
+
 cd "$ROOT/apps/desktop"
 exec npx tauri build \
   --config src-tauri/tauri.linux.conf.json \
