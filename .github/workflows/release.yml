@@ -126,7 +126,9 @@ jobs:
       - name: Build the deb and AppImage
         if: github.event_name == 'workflow_dispatch'
         working-directory: apps/desktop
-        run: npm run build:linux
+        env:
+          RUST_LOG: tauri_bundler=debug
+        run: npm run build:linux -- --verbose
 
       - name: Upload the Linux packages
         if: github.event_name == 'workflow_dispatch'
