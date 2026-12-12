@@ -969,8 +969,8 @@ export class App {
     return this.kinds.find((item) => item.id === kind)?.label ?? kind;
   }
 
-  protected toggleLanguage(): void {
-    this.i18n.toggle();
+  protected setLanguage(language: string): void {
+    this.i18n.setLanguage(language === 'de' ? 'de' : 'en');
   }
 
   protected percent(volume: number): number {

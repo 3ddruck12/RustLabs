@@ -21,9 +21,6 @@
     <div class="spacer" data-tauri-drag-region></div>
     <label class="toggle">{{ 'Dual Output' | t }} <input type="checkbox" (click)="$event.preventDefault(); setDual()" /></label>
     <label class="toggle">{{ 'Studio Mode' | t }} <input type="checkbox" [checked]="studioMode()" (change)="setStudio(boolValue($event))" /></label>
-    <button type="button" class="lang-btn" [title]="i18n.lang() === 'de' ? 'Sprache: Deutsch' : 'Language: English'" (click)="toggleLanguage()">
-      {{ i18n.lang() === 'de' ? 'DE' : 'EN' }}
-    </button>
     <div class="history">
       <button type="button" class="icon-btn" [title]="'Undo' | t" (click)="undoEdit()">
         <svg viewBox="0 0 24 24"><path d="M8 6L4 10l4 4" /><path d="M4 10h8a6 6 0 1 1-1.6 4" /></svg>
@@ -716,20 +713,21 @@
         <strong>{{ 'Settings' | t }}</strong>
         <input [placeholder]="'Search' | t" />
         @for (section of settingSections; track section) {
-          <button type="button" [class.on]="settingsSection() === section" (click)="settingsSection.set(section)">{{ section }}</button>
+          <button type="button" [class.on]="settingsSection() === section" (click)="settingsSection.set(section)">{{ section | t }}</button>
         }
       </aside>
       <div>
         <div class="pane-head">
-          <h2>{{ settingsSection() }}</h2>
+          <h2>{{ settingsSection() | t }}</h2>
           <button type="button" class="icon-btn" (click)="closeSettings()" [attr.aria-label]="'Close' | t">
             <svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z" /></svg>
           </button>
         </div>
         @if (settingsSection() === 'General') {
           <label>{{ 'Language' | t }}
-            <select>
-              <option>{{ 'English' | t }}</option>
+            <select [value]="i18n.lang()" (change)="setLanguage(textValue($event))">
+              <option value="en">{{ 'English' | t }}</option>
+              <option value="de">Deutsch</option>
             </select>
           </label>
           <label class="check"><input type="checkbox" [checked]="confirmLive()" (change)="confirmLive.set(boolValue($event))" /> {{ 'Confirm before going live' | t }}</label>
