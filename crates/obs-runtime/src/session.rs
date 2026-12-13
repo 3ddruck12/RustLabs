@@ -129,6 +129,7 @@ pub(crate) struct Session {
     stream_started_at: Option<std::time::SystemTime>,
     last_stream_summary: Option<StreamSummary>,
     fade_transition: Option<ObsSourceRef>,
+    stinger_transition: Option<ObsSourceRef>,
     context: ObsContext,
     canvas_width: u32,
     canvas_height: u32,
@@ -228,6 +229,7 @@ impl Session {
             stream_started_at: None,
             last_stream_summary: None,
             fade_transition: None,
+            stinger_transition: None,
             context,
             canvas_width: config.width,
             canvas_height: config.height,
@@ -760,6 +762,75 @@ impl Session {
         name: &str,
         duration_ms: u32,
     ) -> Result<(), RuntimeError> {
+        if self.fade_transition.is_none() {
+            let source_type = self
+                .context
+                .source_type("fade_transition")
+                .map_err(engine)?
+                .ok_or_else(|| {
+                    RuntimeError::message("The fade transition is not available in this OBS build.")
+                })?;
+            let source = self
+                .context
+                .create_source(&source_type, "RustLabs Fade", None)
+                .map_err(engine)?;
+            self.fade_transition = Some(source);
+        }
+        self.start_scene_transition(name, "RustLabs Fade", duration_ms)
+    }
+
+    /// Play a stinger transition from the current program scene to another scene.
+    pub(crate) fn switch_scene_stinger(
+        &mut self,
+        name: &str,
+        path: &str,
+        duration_ms: u32,
+    ) -> Result<(), RuntimeError> {
+        let path = path.trim();
+        if path.is_empty() {
+            return Err(RuntimeError::message("Choose a stinger video first."));
+        }
+        if self.stinger_transition.is_none() {
+            let source_type = self
+                .context
+                .source_type("stinger_transition")
+                .map_err(engine)?
+                .ok_or_else(|| {
+                    RuntimeError::message(
+                        "The stinger transition is not available in this OBS build.",
+                    )
+                })?;
+            let mut settings = source_type.default_settings_mut().map_err(engine)?;
+            settings
+                .set_string("path", path)
+                .map_err(engine)?
+                .set_int("transition_point", 0)
+                .map_err(engine)?
+                .set_int("audio_fade_style", 0)
+                .map_err(engine)?;
+            let source = self
+                .context
+                .create_source(&source_type, "RustLabs Stinger", Some(settings))
+                .map_err(engine)?;
+            self.stinger_transition = Some(source);
+        } else if let Some(source) = &self.stinger_transition {
+            let mut settings = source
+                .settings()
+                .map_err(engine)?
+                .to_mutable()
+                .map_err(engine)?;
+            settings.set_string("path", path).map_err(engine)?;
+            source.update_settings(settings).map_err(engine)?;
+        }
+        self.start_scene_transition(name, "RustLabs Stinger", duration_ms)
+    }
+
+    fn start_scene_transition(
+        &mut self,
+        name: &str,
+        transition_name: &str,
+        duration_ms: u32,
+    ) -> Result<(), RuntimeError> {
         if self.studio_mode {
             return self.switch_scene(name);
         }
@@ -776,22 +847,7 @@ impl Session {
             return Ok(());
         }
 
-        if self.fade_transition.is_none() {
-            let source_type = self
-                .context
-                .source_type("fade_transition")
-                .map_err(engine)?
-                .ok_or_else(|| {
-                    RuntimeError::message("The fade transition is not available in this OBS build.")
-                })?;
-            let source = self
-                .context
-                .create_source(&source_type, "RustLabs Fade", None)
-                .map_err(engine)?;
-            self.fade_transition = Some(source);
-        }
-
-        let duration_ms = duration_ms.clamp(100, 2_000);
+        let duration_ms = duration_ms.clamp(100, 5_000);
         self.scenes[self.program]
             .scene
             .set_to_channel(0)
@@ -801,8 +857,8 @@ impl Session {
         let current_source = unsafe { libobs::obs_get_output_source(0) };
         self.scenes[index].scene.set_to_channel(0).map_err(engine)?;
         let destination_source = unsafe { libobs::obs_get_output_source(0) };
-        let name = std::ffi::CString::new("RustLabs Fade")
-            .map_err(|_| RuntimeError::message("The fade transition name is invalid."))?;
+        let name = std::ffi::CString::new(transition_name)
+            .map_err(|_| RuntimeError::message("The transition name is invalid."))?;
         // SAFETY: this runs on the OBS runtime thread. The scene and transition
         // sources stay owned by the session; the temporary name reference is released.
         unsafe {
@@ -811,7 +867,7 @@ impl Session {
                 if !transition.is_null() {
                     libobs::obs_source_release(transition);
                 }
-                return Err(RuntimeError::message("The fade transition is unavailable."));
+                return Err(RuntimeError::message("The transition is unavailable."));
             }
             libobs::obs_transition_set(transition, current_source);
             libobs::obs_set_output_source(0, transition);
@@ -913,6 +969,79 @@ impl Session {
         }
         if self.program > index {
             self.program -= 1;
+        }
+        self.remember();
+        Ok(())
+    }
+
+    pub(crate) fn rename_scene(&mut self, name: &str, next: &str) -> Result<(), RuntimeError> {
+        self.ensure_display_scene()?;
+        let next = next.trim();
+        if next.is_empty() {
+            return Err(RuntimeError::message("A scene needs a name."));
+        }
+        if name == next {
+            return Ok(());
+        }
+        if self.scenes.iter().any(|scene| scene.name == next) {
+            return Err(RuntimeError::message(format!(
+                "There is already a scene named \"{next}\"."
+            )));
+        }
+        let index = self
+            .scenes
+            .iter()
+            .position(|scene| scene.name == name)
+            .ok_or_else(|| RuntimeError::message(format!("There is no scene named \"{name}\".")))?;
+        let old = std::ffi::CString::new(name)
+            .map_err(|_| RuntimeError::message("The scene name is invalid."))?;
+        let new = std::ffi::CString::new(next)
+            .map_err(|_| RuntimeError::message("The new scene name is invalid."))?;
+        // SAFETY: the runtime owns the scene source; the temporary names are released
+        // after the call and the scene stays alive in `self.scenes`.
+        unsafe {
+            let source = libobs::obs_get_source_by_name(old.as_ptr());
+            if source.is_null() {
+                return Err(RuntimeError::message("The scene source is unavailable."));
+            }
+            libobs::obs_source_set_name(source, new.as_ptr());
+            libobs::obs_source_release(source);
+        }
+        self.scenes[index].name = next.to_string();
+        self.remember();
+        Ok(())
+    }
+
+    pub(crate) fn move_scene(&mut self, name: &str, direction: &str) -> Result<(), RuntimeError> {
+        self.ensure_display_scene()?;
+        let index = self
+            .scenes
+            .iter()
+            .position(|scene| scene.name == name)
+            .ok_or_else(|| RuntimeError::message(format!("There is no scene named \"{name}\".")))?;
+        let target = match direction {
+            "up" => index.checked_sub(1),
+            "down" if index + 1 < self.scenes.len() => Some(index + 1),
+            "down" => None,
+            _ => {
+                return Err(RuntimeError::message(
+                    "Use \"up\" or \"down\" to move a scene.",
+                ))
+            }
+        };
+        let Some(target) = target else {
+            return Ok(());
+        };
+        self.scenes.swap(index, target);
+        if self.current == index {
+            self.current = target;
+        } else if self.current == target {
+            self.current = index;
+        }
+        if self.program == index {
+            self.program = target;
+        } else if self.program == target {
+            self.program = index;
         }
         self.remember();
         Ok(())
@@ -2296,8 +2425,9 @@ impl Session {
                 alignment,
             } => {
                 let item = self.scene_item(&name)?;
-                let (pos_x, pos_y) =
-                    aligned_position(x - grab_x, y - grab_y, width, height, alignment);
+                let left = snap_axis(x - grab_x, width, self.canvas_width.max(1) as f32);
+                let top = snap_axis(y - grab_y, height, self.canvas_height.max(1) as f32);
+                let (pos_x, pos_y) = aligned_position(left, top, width, height, alignment);
                 item.set_position(Vec2::new(pos_x, pos_y)).map_err(engine)?;
             }
             DragMode::Resize {
@@ -2334,6 +2464,15 @@ impl Session {
     ) -> Result<(), RuntimeError> {
         let (new_left, new_top, new_width, new_height) =
             resized_box(handle, left, top, width, height, x, y);
+        let (new_left, new_top, new_width, new_height) = snap_resize(
+            handle,
+            new_left,
+            new_top,
+            new_width,
+            new_height,
+            self.canvas_width.max(1) as f32,
+            self.canvas_height.max(1) as f32,
+        );
         let (pos_x, pos_y) = aligned_position(new_left, new_top, new_width, new_height, alignment);
         let item = self.scene_item(name)?;
         if bounded {
@@ -3030,6 +3169,58 @@ fn hit_handle(
         .iter()
         .position(|(px, py)| (x - px).abs() <= reach_x && (y - py).abs() <= reach_y)
         .map(|index| index as u8)
+}
+
+const SNAP_PIXELS: f32 = 12.0;
+
+fn snap_axis(value: f32, size: f32, canvas: f32) -> f32 {
+    let center = canvas * 0.5;
+    let right = canvas - size;
+    [0.0, center - size * 0.5, right]
+        .into_iter()
+        .find(|target| (value - target).abs() <= SNAP_PIXELS)
+        .unwrap_or(value)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn snap_resize(
+    handle: u8,
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    canvas_w: f32,
+    canvas_h: f32,
+) -> (f32, f32, f32, f32) {
+    let mut new_left = left;
+    let mut new_top = top;
+    let mut right = left + width;
+    let mut bottom = top + height;
+    let snap = |value: f32, canvas: f32| {
+        let center = canvas * 0.5;
+        [0.0, center, canvas]
+            .into_iter()
+            .find(|target| (value - target).abs() <= SNAP_PIXELS)
+            .unwrap_or(value)
+    };
+    if matches!(handle, 0 | 6 | 7) {
+        new_left = snap(new_left, canvas_w);
+    }
+    if matches!(handle, 2..=4) {
+        right = snap(right, canvas_w);
+    }
+    if matches!(handle, 0..=2) {
+        new_top = snap(new_top, canvas_h);
+    }
+    if matches!(handle, 4..=6) {
+        bottom = snap(bottom, canvas_h);
+    }
+    (
+        new_left,
+        new_top,
+        (right - new_left).max(32.0),
+        (bottom - new_top).max(32.0),
+    )
 }
 
 fn resized_box(

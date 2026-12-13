@@ -7,6 +7,7 @@ mod preview;
 mod overlay;
 mod timer;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -15,6 +16,7 @@ use preview::{CssRect, Placement, PreviewPopup};
 use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
 use specta_typescript::Typescript;
 use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
 use tauri_specta::{collect_commands, Builder as SpectaBuilder};
 use timer::TimerHub;
 
@@ -25,6 +27,14 @@ struct AppState {
     theme: Mutex<ThemeState>,
     timer: Arc<Mutex<TimerHub>>,
     overlay_url: String,
+    stream: Mutex<StreamConfig>,
+}
+
+#[derive(Clone)]
+struct StreamConfig {
+    server: String,
+    key: String,
+    bitrate: u32,
 }
 
 struct ThemeState {
@@ -222,12 +232,18 @@ fn start_stream(
     key: String,
     bitrate: u32,
 ) -> Result<(), String> {
+    let bitrate = bitrate.clamp(500, 51_200);
+    if let Ok(mut config) = state.stream.lock() {
+        config.server = server.clone();
+        config.key = key.clone();
+        config.bitrate = bitrate;
+    }
     state
         .runtime
         .start_display_stream(StreamSettings {
             server: &server,
             key: &key,
-            video_bitrate_kbps: bitrate.clamp(500, 51_200),
+            video_bitrate_kbps: bitrate,
             prefer_hardware: true,
         })
         .map_err(|err| err.to_string())
@@ -385,6 +401,35 @@ fn switch_scene_fade(state: State<AppState>, name: String, duration_ms: u32) -> 
     state
         .runtime
         .switch_scene_fade(&name, duration_ms)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn switch_scene_stinger(
+    state: State<AppState>,
+    name: String,
+    path: String,
+    duration_ms: u32,
+) -> Result<(), String> {
+    state
+        .runtime
+        .switch_scene_stinger(&name, &path, duration_ms)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn rename_scene(state: State<AppState>, name: String, next: String) -> Result<(), String> {
+    state
+        .runtime
+        .rename_scene(&name, &next)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn move_scene(state: State<AppState>, name: String, direction: String) -> Result<(), String> {
+    state
+        .runtime
+        .move_scene(&name, &direction)
         .map_err(|err| err.to_string())
 }
 
@@ -682,6 +727,124 @@ fn install_appimage_desktop_entry(_app: &tauri::App) {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ShortcutAction {
+    Scene(usize),
+    MuteMicrophone,
+    ToggleRecording,
+    ToggleStream,
+}
+
+fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    let defaults = [
+        ("CommandOrControl+Alt+1", ShortcutAction::Scene(0)),
+        ("CommandOrControl+Alt+2", ShortcutAction::Scene(1)),
+        ("CommandOrControl+Alt+3", ShortcutAction::Scene(2)),
+        ("CommandOrControl+Alt+4", ShortcutAction::Scene(3)),
+        ("CommandOrControl+Alt+5", ShortcutAction::Scene(4)),
+        ("CommandOrControl+Alt+6", ShortcutAction::Scene(5)),
+        ("CommandOrControl+Alt+7", ShortcutAction::Scene(6)),
+        ("CommandOrControl+Alt+8", ShortcutAction::Scene(7)),
+        ("CommandOrControl+Alt+9", ShortcutAction::Scene(8)),
+        ("CommandOrControl+Alt+M", ShortcutAction::MuteMicrophone),
+        ("CommandOrControl+Alt+R", ShortcutAction::ToggleRecording),
+        ("CommandOrControl+Alt+S", ShortcutAction::ToggleStream),
+    ];
+    let mut actions = HashMap::new();
+    let mut shortcuts = Vec::new();
+    for (text, action) in defaults {
+        match text.parse::<Shortcut>() {
+            Ok(shortcut) => {
+                actions.insert(shortcut.id(), action);
+                shortcuts.push(shortcut);
+            }
+            Err(err) => tracing::warn!(%err, shortcut = text, "invalid default shortcut"),
+        }
+    }
+    tauri_plugin_global_shortcut::Builder::new()
+        .with_shortcuts(shortcuts)
+        .expect("the default shortcuts are valid")
+        .with_handler(move |app, shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            let Some(action) = actions.get(&shortcut.id()).copied() else {
+                return;
+            };
+            if let Err(err) = apply_shortcut(app, action) {
+                tracing::warn!(%err, "global shortcut failed");
+            }
+        })
+        .build()
+}
+
+fn apply_shortcut(app: &AppHandle, action: ShortcutAction) -> Result<(), String> {
+    let state = app
+        .try_state::<AppState>()
+        .ok_or_else(|| "RustLabs is not ready.".to_string())?;
+    match action {
+        ShortcutAction::Scene(index) => {
+            let snapshot = state
+                .runtime
+                .studio_snapshot()
+                .map_err(|err| err.to_string())?;
+            let name = snapshot
+                .scenes
+                .get(index)
+                .ok_or_else(|| format!("There is no scene at position {}.", index + 1))?;
+            state
+                .runtime
+                .switch_scene(name)
+                .map_err(|err| err.to_string())
+        }
+        ShortcutAction::MuteMicrophone => {
+            let snapshot = state
+                .runtime
+                .studio_snapshot()
+                .map_err(|err| err.to_string())?;
+            let microphone = snapshot
+                .audio
+                .iter()
+                .find(|channel| channel.name == "Microphone")
+                .ok_or_else(|| "The microphone is not available.".to_string())?;
+            state
+                .runtime
+                .set_audio_muted("Microphone", !microphone.muted)
+                .map_err(|err| err.to_string())
+        }
+        ShortcutAction::ToggleRecording => state
+            .runtime
+            .toggle_recording()
+            .map(|_| ())
+            .map_err(|err| err.to_string()),
+        ShortcutAction::ToggleStream => {
+            let streaming = state
+                .runtime
+                .studio_snapshot()
+                .map_err(|err| err.to_string())?
+                .streaming;
+            if streaming {
+                state.runtime.stop_stream().map_err(|err| err.to_string())
+            } else {
+                let config = state
+                    .stream
+                    .lock()
+                    .map_err(|_| "The stream settings are unavailable.".to_string())?
+                    .clone();
+                state
+                    .runtime
+                    .start_display_stream(StreamSettings {
+                        server: &config.server,
+                        key: &config.key,
+                        video_bitrate_kbps: config.bitrate,
+                        prefer_hardware: true,
+                    })
+                    .map_err(|err| err.to_string())
+            }
+        }
+    }
+}
+
 fn crash_path() -> std::path::PathBuf {
     obs_runtime::data_dir()
         .join("crashes")
@@ -765,6 +928,9 @@ fn specta_builder() -> SpectaBuilder<tauri::Wry> {
             create_scene,
             switch_scene,
             switch_scene_fade,
+            switch_scene_stinger,
+            rename_scene,
+            move_scene,
             set_studio_mode,
             cut_to_program,
             set_source_locked,
@@ -821,6 +987,7 @@ pub fn run() {
     init_logging();
 
     tauri::Builder::default()
+        .plugin(shortcut_plugin())
         .invoke_handler(tauri::generate_handler![
             theme_variables,
             themes_list,
@@ -844,6 +1011,9 @@ pub fn run() {
             create_scene,
             switch_scene,
             switch_scene_fade,
+            switch_scene_stinger,
+            rename_scene,
+            move_scene,
             set_studio_mode,
             cut_to_program,
             set_source_locked,
@@ -921,6 +1091,11 @@ pub fn run() {
                 theme: Mutex::new(ThemeState::load()),
                 timer,
                 overlay_url,
+                stream: Mutex::new(StreamConfig {
+                    server: "rtmp://127.0.0.1:1935".to_string(),
+                    key: "live".to_string(),
+                    bitrate: 6000,
+                }),
             });
 
             let handle = app.handle().clone();

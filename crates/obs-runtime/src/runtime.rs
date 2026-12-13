@@ -178,6 +178,46 @@ impl ObsRuntime {
         })
     }
 
+    pub fn switch_scene_stinger(
+        &self,
+        name: &str,
+        path: &str,
+        duration_ms: u32,
+    ) -> Result<(), RuntimeError> {
+        let name = name.to_string();
+        let path = path.to_string();
+        self.call(Duration::from_secs(15), move |session| {
+            session.switch_scene_stinger(&name, &path, duration_ms)
+        })
+    }
+
+    pub fn rename_scene(&self, name: &str, next: &str) -> Result<(), RuntimeError> {
+        let name = name.to_string();
+        let next = next.to_string();
+        self.call(Duration::from_secs(15), move |session| {
+            session.rename_scene(&name, &next)
+        })
+    }
+
+    pub fn move_scene(&self, name: &str, direction: &str) -> Result<(), RuntimeError> {
+        let name = name.to_string();
+        let direction = direction.to_string();
+        self.call(Duration::from_secs(15), move |session| {
+            session.move_scene(&name, &direction)
+        })
+    }
+
+    pub fn toggle_recording(&self) -> Result<bool, RuntimeError> {
+        let recording = self.studio_snapshot()?.recording;
+        if recording {
+            self.stop_recording()?;
+            Ok(false)
+        } else {
+            self.start_studio_recording()?;
+            Ok(true)
+        }
+    }
+
     pub fn set_studio_mode(&self, enabled: bool) -> Result<(), RuntimeError> {
         self.call(Duration::from_secs(15), move |session| {
             session.set_studio_mode(enabled)

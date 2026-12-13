@@ -19,6 +19,9 @@ The product name is RustLabs. The bundled engine is OBS 32.1.0, fetched when you
 - Editor, layout, and overlay pages. The overlay page saves a browser-source URL for an alert box
 - Local recording, and a stream to a custom RTMP server
 - Studio mode, which cuts the program scene over to the one you are editing
+- Scene rename and reorder, plus transform snapping to the canvas edges and center
+- Cut, fade and stinger scene transitions
+- Global shortcuts for scenes 1–9, microphone mute, recording and streaming
 - Starting Soon countdown, a themed timer browser source, and an optional music source
 - A read-only chat dock for Twitch (anonymous IRC) and YouTube (Data API key)
 - OBS scene collection import with source mapping and a report of skipped items

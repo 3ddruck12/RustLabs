@@ -374,6 +374,11 @@ export class App {
   });
   protected readonly countdownMinutes = signal(5);
   protected readonly countdownTarget = signal(readSetting('rustlabs.countdownTarget'));
+  protected readonly transitionKind = signal(readSetting('rustlabs.transitionKind') || 'cut');
+  protected readonly stingerPath = signal(readSetting('rustlabs.stingerPath'));
+  protected readonly transitionDuration = signal(
+    Number(readSetting('rustlabs.transitionDuration')) || 600,
+  );
   protected readonly musicPath = signal('');
   protected readonly timerOverlayUrl = signal('');
   protected readonly themes = signal<ThemeSummary[]>([]);
@@ -1246,6 +1251,14 @@ export class App {
   }
 
   protected switchScene(name: string): void {
+    if (this.transitionKind() === 'cut') {
+      this.cutScene(name);
+      return;
+    }
+    this.switchSceneWithTransition(name);
+  }
+
+  private cutScene(name: string): void {
     invoke('switch_scene', { name })
       .then(() => {
         this.note(
@@ -1256,13 +1269,67 @@ export class App {
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
-  private switchSceneFade(name: string): void {
-    invoke('switch_scene_fade', { name, durationMs: 600 })
+  private switchSceneWithTransition(name: string): void {
+    const durationMs = Math.max(100, Math.min(5000, this.transitionDuration()));
+    if (this.transitionKind() === 'stinger' && this.stingerPath().trim()) {
+      invoke('switch_scene_stinger', {
+        name,
+        path: this.stingerPath().trim(),
+        durationMs,
+      })
+        .then(() => {
+          this.note(`Stinger to ${name}`);
+          return this.refresh();
+        })
+        .catch((error: unknown) => {
+          this.status.set(this.message(error));
+          this.cutScene(name);
+        });
+      return;
+    }
+    invoke('switch_scene_fade', { name, durationMs })
       .then(() => {
         this.note(`Faded to ${name}`);
         return this.refresh();
       })
-      .catch(() => this.switchScene(name));
+      .catch(() => this.cutScene(name));
+  }
+
+  protected renameScene(name: string): void {
+    const next = window.prompt(this.i18n.t('Rename scene'), name);
+    if (!next || next.trim() === '' || next.trim() === name) {
+      return;
+    }
+    const trimmed = next.trim();
+    invoke('rename_scene', { name, next: trimmed })
+      .then(() => {
+        if (this.countdownTarget() === name) {
+          this.setCountdownTarget(trimmed);
+        }
+        return this.refresh();
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected moveScene(name: string, direction: 'up' | 'down'): void {
+    invoke('move_scene', { name, direction })
+      .then(() => this.refresh())
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected setTransitionKind(kind: string): void {
+    this.transitionKind.set(kind);
+    writeSetting('rustlabs.transitionKind', kind);
+  }
+
+  protected setStingerPath(path: string): void {
+    this.stingerPath.set(path);
+    writeSetting('rustlabs.stingerPath', path);
+  }
+
+  protected setTransitionDuration(durationMs: number): void {
+    this.transitionDuration.set(durationMs);
+    writeSetting('rustlabs.transitionDuration', String(durationMs));
   }
 
   protected duplicateScene(name = this.sceneName()): void {
@@ -1958,7 +2025,7 @@ export class App {
         ) {
           const target = this.countdownTarget();
           if (target) {
-            this.switchSceneFade(target);
+            this.switchSceneWithTransition(target);
             this.note(`Countdown finished; switched to ${target}`);
           }
         }

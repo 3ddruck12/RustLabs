@@ -2103,3 +2103,33 @@ button:disabled { opacity: 0.4; }
   line-height: 1.45;
   white-space: pre-wrap;
 }
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  margin: 14px 0;
+}
+
+.shortcut-list dt {
+  margin: 0;
+  color: var(--ink);
+}
+
+.shortcut-list dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.shortcut-list kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: #0c141a;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+}

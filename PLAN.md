@@ -150,19 +150,18 @@ PLAN.md
 ## Phase 2 — Scenes, sources, mixer (the editor)
 
 - [x] Scenes: create, delete, duplicate, switch
-- [ ] Scenes: rename and reorder
+- [x] Scenes: rename and reorder
 - [x] Sources: display capture, window capture, game capture, video capture device (webcam), audio input/output, image, media file, color, text (GDI+/FreeType), browser. On Linux, also expose PipeWire screen/window capture explicitly; it can capture native Wayland windows while the app itself keeps the X11/XWayland preview.
 - [x] Source properties UI, generated from libobs property definitions (`obs_properties_t`) so new source types work automatically
 - [x] Transform in preview: select, move, resize, crop and lock
-- [ ] Transform snapping to edges and center
+- [x] Transform snapping to edges and center
 - [x] Source ordering and visibility toggle
 - [ ] Groups
 - [x] Filters: chroma key, color correction, crop/pad, noise suppression, noise gate, compressor, limiter, gain
 - [x] Audio mixer: per-source volume fader, mute, live meters, monitor/output routing, sync offset
-- [x] Transitions: cut and fade. Studio mode with separate preview and program.
-- [ ] Stinger transitions
+- [x] Transitions: cut, fade and stinger. Studio mode with separate preview and program.
 - [x] Undo/redo for editor actions (command pattern in `rustlabs-core`)
-- [ ] Hotkeys: global hotkeys for scene switch, mute, start/stop stream/record
+- [x] Hotkeys: global hotkeys for scene switch, mute, start/stop stream/record
 
 **Exit criteria:** a streamer can build a typical layout (game + webcam with chroma key + alerts + mic with noise suppression) entirely in the UI. It survives a restart, with everything persisted.
 

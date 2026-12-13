@@ -510,6 +510,15 @@
               {{ scene }}
             </button>
             <span class="scene-actions">
+              <button type="button" class="icon-btn" [title]="'Rename scene' | t" (click)="renameScene(scene)">
+                <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" /></svg>
+              </button>
+              <button type="button" class="icon-btn" [title]="'Move up' | t" (click)="moveScene(scene, 'up')">
+                <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+              </button>
+              <button type="button" class="icon-btn" [title]="'Move down' | t" (click)="moveScene(scene, 'down')">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+              </button>
               <button type="button" class="icon-btn" [title]="'Duplicate' | t" (click)="duplicateScene(scene)">
                 <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="1.5" /><rect x="4" y="4" width="11" height="11" rx="1.5" /></svg>
               </button>
@@ -803,6 +812,19 @@
           <label>{{ 'Replay duration' | t }} <input type="number" min="5" max="120" [value]="replaySeconds()" (change)="replaySeconds.set(numberValue($event))" /></label>
         } @else if (settingsSection() === 'Video') {
           <p class="hint">{{ 'Canvas is 1920×1080 at 60 fps. Hardware encoding is used when the GPU provides it.' | t }}</p>
+          <label>{{ 'Scene transition' | t }}
+            <select [value]="transitionKind()" (change)="setTransitionKind(textValue($event))">
+              <option value="cut">{{ 'Cut' | t }}</option>
+              <option value="fade">{{ 'Fade' | t }}</option>
+              <option value="stinger">{{ 'Stinger' | t }}</option>
+            </select>
+          </label>
+          @if (transitionKind() !== 'cut') {
+            <label>{{ 'Transition duration (ms)' | t }} <input type="number" min="100" max="5000" [value]="transitionDuration()" (change)="setTransitionDuration(numberValue($event))" /></label>
+          }
+          @if (transitionKind() === 'stinger') {
+            <label>{{ 'Stinger video' | t }} <input [value]="stingerPath()" (input)="setStingerPath(textValue($event))" placeholder="/path/to/stinger.webm" spellcheck="false" /></label>
+          }
           <label>{{ 'Virtual camera device' | t }}
             <select [value]="virtualCameraDevice()" (change)="setVirtualCameraDevice(textValue($event))">
               @for (device of virtualCameraDevices(); track device.path) {
@@ -818,6 +840,15 @@
           }
         } @else if (settingsSection() === 'Audio') {
           <p class="hint">{{ 'Desktop and microphone use the default audio devices. Levels are on the mixer.' | t }}</p>
+        } @else if (settingsSection() === 'Hotkeys') {
+          <p class="hint">{{ 'Global shortcuts work while RustLabs is running.' | t }}</p>
+          <dl class="shortcut-list">
+            <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd></dt><dd>{{ 'Switch to scene 1–9' | t }}</dd>
+            <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></dt><dd>{{ 'Mute or unmute the microphone' | t }}</dd>
+            <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></dt><dd>{{ 'Start or stop recording' | t }}</dd>
+            <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></dt><dd>{{ 'Start or stop the stream' | t }}</dd>
+          </dl>
+          <p class="hint">{{ 'On macOS, use Command instead of Ctrl.' | t }}</p>
         } @else if (settingsSection() === 'Appearance') {
           <label>{{ 'Theme' | t }}
             <select [value]="activeTheme()" (change)="applyThemeByName(textValue($event))">

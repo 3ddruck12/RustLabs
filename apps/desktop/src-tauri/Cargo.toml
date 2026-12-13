@@ -25,6 +25,7 @@ serde_json = { workspace = true }
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 specta-typescript = "0.0.16"
 tauri = { version = "2", features = [] }
+tauri-plugin-global-shortcut = "2"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 tiny_http = "0.12"
 tracing = { workspace = true }
