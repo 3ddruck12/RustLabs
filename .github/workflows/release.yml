@@ -167,6 +167,15 @@ jobs:
             - Includes the OBS runtime, browser source, X11/XWayland preview, timer/countdown and theme support.
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
+
+            0.2.1 highlights:
+            - PipeWire display and window sources on Linux.
+            - OBS scene collection import with source mapping and a skipped-item report.
+            - Read-only Twitch and YouTube chat dock.
+            - Countdown target scene, optional music source, and a fade at 00:00.
+            - Stream summary with duration, dropped frames, output frames, and recording path.
+            - Theme tokens for the timer, alerts, and docks.
+            - Linux virtual camera through v4l2loopback.
           files: |
             dist/windows/*.exe
             dist/linux/deb/*.deb
