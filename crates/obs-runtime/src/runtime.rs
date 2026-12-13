@@ -253,6 +253,21 @@ impl ObsRuntime {
         })
     }
 
+    pub fn group_sources(&self, name: &str, members: &[String]) -> Result<String, RuntimeError> {
+        let name = name.to_string();
+        let members = members.to_vec();
+        self.call(Duration::from_secs(30), move |session| {
+            session.group_sources(&name, &members)
+        })
+    }
+
+    pub fn ungroup_source(&self, name: &str) -> Result<(), RuntimeError> {
+        let name = name.to_string();
+        self.call(Duration::from_secs(30), move |session| {
+            session.ungroup_source(&name)
+        })
+    }
+
     pub fn add_source(&self, kind: &str, name: &str, detail: &str) -> Result<(), RuntimeError> {
         let kind = kind.to_string();
         let name = name.to_string();

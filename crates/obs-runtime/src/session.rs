@@ -20,10 +20,10 @@ use libobs_wrapper::display::{
     ObsDisplayCreationData, ObsDisplayRef, ObsWindowHandle, PreviewScaleMode, PreviewTarget,
     ShowHideTrait, WindowPositionTrait,
 };
-use libobs_wrapper::enums::{ObsBoundsType, ObsOrderMovement};
+use libobs_wrapper::enums::{ObsAlignment, ObsBoundsType, ObsOrderMovement};
 use libobs_wrapper::graphics::Vec2;
 use libobs_wrapper::scenes::{
-    ObsSceneItemCrop, ObsSceneItemRef, ObsSceneRef, ObsTransformInfoBuilder,
+    ObsSceneGroupRef, ObsSceneItemCrop, ObsSceneItemRef, ObsSceneRef, ObsTransformInfoBuilder,
     SceneItemExtSceneTrait, SceneItemTrait,
 };
 use libobs_wrapper::settings::{FontSetting, PropertyState, PropertyValue};
@@ -53,6 +53,8 @@ struct SourceSlot {
     detail: String,
     visible: bool,
     settings: String,
+    group: Option<ObsSceneGroupRef>,
+    children: Vec<SourceSlot>,
 }
 
 struct LevelTap {
@@ -488,6 +490,9 @@ impl Session {
             detail: String::new(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         }];
         self.add_starter_overlays(&mut scene, &mut sources)?;
         self.attach_audio(&mut scene, &mut sources)?;
@@ -559,6 +564,9 @@ impl Session {
             detail: url.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         self.overlay_browser = Some(source);
         self.overlay_item = Some(item);
@@ -590,6 +598,9 @@ impl Session {
                 detail: String::new(),
                 visible: true,
                 settings: String::new(),
+
+                group: None,
+                children: Vec::new(),
             });
         }
         let text_id = platform::text_source_id(&self.context);
@@ -622,6 +633,9 @@ impl Session {
             detail: "RustLabs".to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         tracing::info!("starter overlay added");
         Ok(())
@@ -1226,7 +1240,13 @@ impl Session {
             .sources
             .iter()
             .filter(|source| source.kind != "audio")
-            .cloned()
+            .flat_map(|source| {
+                if source.kind == "group" {
+                    source.children.clone()
+                } else {
+                    vec![source.clone()]
+                }
+            })
             .collect();
         let new_name = unique_name(
             &format!("{name} copy"),
@@ -1236,6 +1256,126 @@ impl Session {
         for source in copies {
             self.add_source(&source.kind, &source.name, &source.detail)?;
         }
+        Ok(())
+    }
+
+    pub(crate) fn group_sources(
+        &mut self,
+        name: &str,
+        members: &[String],
+    ) -> Result<String, RuntimeError> {
+        self.ensure_display_scene()?;
+        let scene = &self.scenes[self.current];
+        let items = scene.scene.items_in_order().map_err(engine)?;
+        let wanted: HashSet<&str> = members.iter().map(String::as_str).collect();
+        let mut selected = Vec::new();
+        let mut union: Option<(f32, f32, f32, f32)> = None;
+        for (index, slot) in scene.sources.iter().enumerate() {
+            if !wanted.contains(slot.name.as_str()) || slot.kind == "audio" || slot.kind == "group"
+            {
+                continue;
+            }
+            let Some(item) = items.get(index) else {
+                continue;
+            };
+            let settings = live_settings(&scene.scene, &slot.name).unwrap_or_default();
+            let rect = source_box(&slot.kind, &settings, &slot.detail, item.as_ref());
+            union = Some(match union {
+                Some((left, top, width, height)) => (
+                    left.min(rect.0),
+                    top.min(rect.1),
+                    (left + width).max(rect.0 + rect.2) - left.min(rect.0),
+                    (top + height).max(rect.1 + rect.3) - top.min(rect.1),
+                ),
+                None => rect,
+            });
+            selected.push((index, slot.clone(), item.clone()));
+        }
+        if selected.is_empty() {
+            return Err(RuntimeError::message(
+                "Choose at least one source to group.",
+            ));
+        }
+        let group_name = unique_name(
+            if name.trim().is_empty() {
+                "Group"
+            } else {
+                name.trim()
+            },
+            self.scenes[self.current]
+                .sources
+                .iter()
+                .map(|source| source.name.as_str()),
+        );
+        let group = self.scenes[self.current]
+            .scene
+            .create_group(group_name.clone())
+            .map_err(engine)?;
+        for (_, _, item) in &selected {
+            group.add_item(item.as_ref()).map_err(engine)?;
+        }
+        if let Some((left, top, width, height)) = union {
+            let info = ObsTransformInfoBuilder::new()
+                .set_pos(Vec2::new(left + width * 0.5, top + height * 0.5))
+                .set_alignment(ObsAlignment::CENTER)
+                .set_bounds(Vec2::new(width, height))
+                .set_bounds_type(ObsBoundsType::ScaleInner)
+                .set_bounds_alignment(ObsAlignment::CENTER)
+                .build_with_fallback(&group)
+                .map_err(engine)?;
+            group.set_transform_info(&info).map_err(engine)?;
+        }
+        let selected_names: HashSet<String> = selected
+            .iter()
+            .map(|(_, slot, _)| slot.name.clone())
+            .collect();
+        let children: Vec<SourceSlot> = selected.into_iter().map(|(_, slot, _)| slot).collect();
+        self.scenes[self.current]
+            .sources
+            .retain(|source| !selected_names.contains(&source.name));
+        self.scenes[self.current].sources.push(SourceSlot {
+            name: group_name.clone(),
+            kind: "group".to_string(),
+            detail: String::new(),
+            visible: true,
+            settings: String::new(),
+            group: Some(group),
+            children,
+        });
+        if self
+            .selected
+            .as_ref()
+            .is_some_and(|selected| selected_names.contains(selected))
+        {
+            self.selected = Some(group_name.clone());
+        }
+        self.publish_frame();
+        self.remember();
+        Ok(group_name)
+    }
+
+    pub(crate) fn ungroup_source(&mut self, name: &str) -> Result<(), RuntimeError> {
+        self.ensure_display_scene()?;
+        let index = self.source_index(name)?;
+        let slot = self.scenes[self.current].sources[index].clone();
+        let Some(group) = slot.group else {
+            return Err(RuntimeError::message("That source is not a group."));
+        };
+        if slot.children.is_empty() {
+            return Err(RuntimeError::message("That group has no sources."));
+        }
+        group.ungroup().map_err(engine)?;
+        self.scenes[self.current].sources.remove(index);
+        for (offset, child) in slot.children.into_iter().enumerate() {
+            self.scenes[self.current]
+                .sources
+                .insert(index + offset, child);
+        }
+        if self.selected.as_deref() == Some(name) {
+            self.selected = None;
+        }
+        self.publish_frame();
+        self.remember();
         Ok(())
     }
 
@@ -1301,6 +1441,9 @@ impl Session {
                 detail: String::new(),
                 visible: true,
                 settings: String::new(),
+
+                group: None,
+                children: Vec::new(),
             });
         }
         if let Some(source) = &self.microphone {
@@ -1311,6 +1454,9 @@ impl Session {
                 detail: String::new(),
                 visible: true,
                 settings: String::new(),
+
+                group: None,
+                children: Vec::new(),
             });
         }
         Ok(())
@@ -1358,6 +1504,9 @@ impl Session {
             detail: String::new(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1374,6 +1523,9 @@ impl Session {
             detail: String::new(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1390,6 +1542,9 @@ impl Session {
             detail: String::new(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1437,6 +1592,9 @@ impl Session {
             detail: text.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1474,6 +1632,9 @@ impl Session {
             detail: url.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1506,6 +1667,9 @@ impl Session {
             detail: path.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1545,6 +1709,9 @@ impl Session {
             },
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1592,6 +1759,9 @@ impl Session {
             detail: device,
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1630,6 +1800,9 @@ impl Session {
             detail: path.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -1856,7 +2029,44 @@ impl Session {
         for scene in &self.scenes {
             let items = scene.scene.items_in_order().unwrap_or_default();
             let mut sources = Vec::new();
+            let mut groups = Vec::new();
             for (index, source) in scene.sources.iter().enumerate() {
+                if source.kind == "group" {
+                    let group_items = source
+                        .group
+                        .as_ref()
+                        .and_then(|group| group.items_in_order().ok())
+                        .unwrap_or_default();
+                    let mut members = Vec::new();
+                    for (child_index, child) in source.children.iter().enumerate() {
+                        members.push(child.name.clone());
+                        let settings = if child.kind == "audio" {
+                            String::new()
+                        } else {
+                            live_settings(&scene.scene, &child.name)
+                                .unwrap_or_else(|| child.settings.clone())
+                        };
+                        sources.push(SavedSource {
+                            name: child.name.clone(),
+                            kind: child.kind.clone(),
+                            detail: child.detail.clone(),
+                            visible: child.visible,
+                            settings,
+                            transform: group_items
+                                .get(child_index)
+                                .and_then(|item| read_transform(item.as_ref())),
+                        });
+                    }
+                    groups.push(SavedGroup {
+                        name: source.name.clone(),
+                        members,
+                        visible: source.visible,
+                        transform: items
+                            .get(index)
+                            .and_then(|item| read_transform(item.as_ref())),
+                    });
+                    continue;
+                }
                 let settings = if source.kind == "audio" {
                     String::new()
                 } else {
@@ -1877,6 +2087,7 @@ impl Session {
             scenes.push(SavedScene {
                 name: scene.name.clone(),
                 sources,
+                groups,
             });
         }
         let saved = SavedStudio {
@@ -1979,6 +2190,21 @@ impl Session {
                     let _ = self.apply_transform(&source.name, transform);
                 }
             }
+            for group in &scene.groups {
+                match self.group_sources(&group.name, &group.members) {
+                    Ok(name) => {
+                        if !group.visible {
+                            let _ = self.set_source_visible(&name, false);
+                        }
+                        if let Some(transform) = group.transform {
+                            let _ = self.apply_transform(&name, transform);
+                        }
+                    }
+                    Err(err) => {
+                        tracing::warn!(%err, group = %group.name, "skipped a saved group");
+                    }
+                }
+            }
         }
         if self.scenes.iter().any(|scene| scene.name == saved.current) {
             self.switch_scene(&saved.current)?;
@@ -2001,6 +2227,9 @@ impl Session {
             detail: query.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -2020,6 +2249,9 @@ impl Session {
             detail: query.to_string(),
             visible: true,
             settings: String::new(),
+
+            group: None,
+            children: Vec::new(),
         });
         Ok(())
     }
@@ -3973,6 +4205,18 @@ struct SavedStudio {
 struct SavedScene {
     name: String,
     sources: Vec<SavedSource>,
+    #[serde(default)]
+    groups: Vec<SavedGroup>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedGroup {
+    name: String,
+    members: Vec<String>,
+    #[serde(default)]
+    visible: bool,
+    #[serde(default)]
+    transform: Option<SourceTransform>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

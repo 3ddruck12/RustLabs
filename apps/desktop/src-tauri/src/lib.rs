@@ -478,6 +478,26 @@ fn duplicate_scene(state: State<AppState>, name: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn group_sources(
+    state: State<AppState>,
+    name: String,
+    members: Vec<String>,
+) -> Result<String, String> {
+    state
+        .runtime
+        .group_sources(&name, &members)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn ungroup_source(state: State<AppState>, name: String) -> Result<(), String> {
+    state
+        .runtime
+        .ungroup_source(&name)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 async fn add_source(
     state: State<'_, AppState>,
     kind: String,
@@ -936,6 +956,8 @@ fn specta_builder() -> SpectaBuilder<tauri::Wry> {
             test_overlay,
             delete_scene,
             duplicate_scene,
+            group_sources,
+            ungroup_source,
             add_source,
             remove_source,
             list_windows,
@@ -1019,6 +1041,8 @@ pub fn run() {
             test_overlay,
             delete_scene,
             duplicate_scene,
+            group_sources,
+            ungroup_source,
             add_source,
             remove_source,
             list_windows,

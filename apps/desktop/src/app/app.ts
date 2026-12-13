@@ -536,6 +536,11 @@ export class App {
   private sendPreview = (): void => undefined;
   private readonly appWindow = getCurrentWindow();
   protected readonly visualSources = computed(() => this.sources().slice().reverse());
+  protected readonly groupableSources = computed(() =>
+    this.visualSources().filter(
+      (source) => source.kind !== 'audio' && source.kind !== 'group',
+    ),
+  );
 
   constructor() {
     this.persistLayouts();
@@ -1111,6 +1116,8 @@ export class App {
         return 'M5 5h14v14H5zM10 8.5v7l6-3.5z';
       case 'audio':
         return this.audioPath(name);
+      case 'group':
+        return 'M3.5 6.5h6l1.5 2h9.5v9h-17zM3.5 6.5v-2h6l1.5 2';
       default:
         return 'M12 4.5a7.5 7.5 0 1 0 .01 0z';
     }
@@ -1635,6 +1642,31 @@ export class App {
   protected deleteScene(name = this.sceneName()): void {
     invoke('delete_scene', { name })
       .then(() => this.refresh())
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected groupSources(): void {
+    const members = this.groupableSources().map((source) => source.name);
+    if (members.length === 0) {
+      return;
+    }
+    const name =
+      window.prompt(this.i18n.t('Group name'), this.i18n.t('Group')) ??
+      this.i18n.t('Group');
+    invoke<string>('group_sources', { name, members })
+      .then((group) => {
+        this.selected.set(group);
+        return this.refresh();
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected ungroupSource(name: string): void {
+    invoke('ungroup_source', { name })
+      .then(() => {
+        this.selected.set('');
+        return this.refresh();
+      })
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 

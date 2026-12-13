@@ -535,6 +535,9 @@
     <section class="pane">
       <div class="pane-head">
         <h2>{{ 'Sources' | t }}</h2>
+        <button type="button" class="icon-btn" [title]="'Group sources' | t" [disabled]="groupableSources().length === 0" (click)="groupSources()">
+          <svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.5 2h9.5v9h-17zM3.5 6.5v-2h6l1.5 2" /></svg>
+        </button>
         <button type="button" class="icon-btn" [title]="'Add source' | t" (click)="openPicker()">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
         </button>
@@ -548,6 +551,11 @@
             <span class="source-name">{{ source.name }}</span>
             <span class="tools">
               @if (source.kind !== 'audio') {
+                @if (source.kind === 'group') {
+                  <button type="button" class="icon-btn" [title]="'Ungroup' | t" (click)="$event.stopPropagation(); ungroupSource(source.name)">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h6v6H4zM14 11h6v6h-6zM10 10l4 4" /></svg>
+                  </button>
+                }
                 <button type="button" class="icon-btn" [title]="'Move up' | t" (click)="$event.stopPropagation(); moveSource(source.name, 'up')">
                   <svg viewBox="0 0 24 24"><path d="M12 7l6 7H6l6-7z" /></svg>
                 </button>

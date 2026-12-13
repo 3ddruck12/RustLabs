@@ -156,7 +156,7 @@ PLAN.md
 - [x] Transform in preview: select, move, resize, crop and lock
 - [x] Transform snapping to edges and center
 - [x] Source ordering and visibility toggle
-- [ ] Groups
+- [x] Groups
 - [x] Filters: chroma key, color correction, crop/pad, noise suppression, noise gate, compressor, limiter, gain
 - [x] Audio mixer: per-source volume fader, mute, live meters, monitor/output routing, sync offset
 - [x] Transitions: cut, fade and stinger. Studio mode with separate preview and program.
