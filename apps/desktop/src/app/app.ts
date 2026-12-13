@@ -1650,9 +1650,14 @@ export class App {
     if (members.length === 0) {
       return;
     }
-    const name =
-      window.prompt(this.i18n.t('Group name'), this.i18n.t('Group')) ??
-      this.i18n.t('Group');
+    const answer = window.prompt(
+      this.i18n.t('Group name'),
+      this.i18n.t('Group'),
+    );
+    if (answer === null) {
+      return;
+    }
+    const name = answer.trim() || this.i18n.t('Group');
     invoke<string>('group_sources', { name, members })
       .then((group) => {
         this.selected.set(group);
