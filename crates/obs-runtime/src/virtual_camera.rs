@@ -11,6 +11,7 @@
 //! On other platforms the module exposes empty/erroring stubs so the desktop
 //! crate keeps compiling unchanged.
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VirtualCameraDevice {

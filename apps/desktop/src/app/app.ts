@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { commands } from './bindings';
 import { I18nService, TranslatePipe } from './i18n';
 
 interface StudioSource {
@@ -632,7 +633,7 @@ export class App {
   }
 
   protected applyThemeByName(name: string): void {
-    invoke<[string, string][]>('theme_apply', { name })
+    commands.themeApply(name)
       .then((variables) => {
         this.activeTheme.set(name);
         const style = document.documentElement.style;
@@ -653,13 +654,13 @@ export class App {
   }
 
   protected startCountdown(): void {
-    invoke<TimerSnapshot>('timer_start', { seconds: this.countdownMinutes() * 60 })
+    commands.timerStart(this.countdownMinutes() * 60)
       .then((timer) => this.countdown.set(timer))
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   protected stopCountdown(): void {
-    invoke<TimerSnapshot>('timer_stop')
+    commands.timerStop()
       .then((timer) => this.countdown.set(timer))
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
@@ -1637,7 +1638,7 @@ export class App {
   }
 
   private loadStreamSummary(): void {
-    invoke<StreamSummary | null>('stream_summary')
+    commands.streamSummary()
       .then((summary) => this.streamSummary.set(summary))
       .catch(() => undefined);
   }
@@ -1656,7 +1657,7 @@ export class App {
   }
 
   private loadCrashReport(): void {
-    invoke<string | null>('crash_report')
+    commands.crashReport()
       .then((report) => {
         if (report) {
           this.crashReport.set(report);
@@ -1666,17 +1667,17 @@ export class App {
   }
 
   protected dismissCrashReport(): void {
-    invoke('dismiss_crash_report')
+    commands.dismissCrashReport()
       .then(() => this.crashReport.set(''))
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   protected restartApp(): void {
-    invoke('restart_app').catch((error: unknown) => this.status.set(this.message(error)));
+    commands.restartApp().catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   private loadVirtualCamera(): void {
-    invoke<VirtualCameraDevice[]>('virtual_camera_devices')
+    commands.virtualCameraDevices()
       .then((devices) => {
         this.virtualCameraDevices.set(devices);
         if (!this.virtualCameraDevice() && devices.length > 0) {
@@ -1684,7 +1685,7 @@ export class App {
         }
       })
       .catch(() => undefined);
-    invoke<boolean>('virtual_camera_active')
+    commands.virtualCameraActive()
       .then((active) => this.virtualCameraActive.set(active))
       .catch(() => undefined);
   }
@@ -1696,7 +1697,7 @@ export class App {
 
   protected toggleVirtualCamera(): void {
     if (this.virtualCameraActive()) {
-      invoke('stop_virtual_camera')
+      commands.stopVirtualCamera()
         .then(() => {
           this.virtualCameraActive.set(false);
           this.note('Virtual camera stopped');
@@ -1709,7 +1710,7 @@ export class App {
       this.status.set('No v4l2loopback device found. Load the module first.');
       return;
     }
-    invoke('start_virtual_camera', { device })
+    commands.startVirtualCamera(device)
       .then(() => {
         this.virtualCameraActive.set(true);
         this.note(`Virtual camera started on ${device}`);
@@ -1936,17 +1937,17 @@ export class App {
   }
 
   private loadThemes(): void {
-    invoke<ThemeSummary[]>('themes_list')
+    commands.themesList()
       .then((themes) => this.themes.set(themes))
       .catch(() => undefined);
-    invoke<string>('theme_active')
+    commands.themeActive()
       .then((name) => this.activeTheme.set(name))
       .catch(() => undefined);
   }
 
   private pollTimer(): void {
     const before = this.countdown();
-    invoke<TimerSnapshot>('timer_snapshot')
+    commands.timerSnapshot()
       .then((timer) => {
         if (
           before.mode === 'countdown' &&
@@ -1973,7 +1974,7 @@ export class App {
   }
 
   private applyTheme(): void {
-    invoke<[string, string][]>('theme_variables')
+    commands.themeVariables()
       .then((variables) => {
         const style = document.documentElement.style;
         for (const [name, value] of variables) {

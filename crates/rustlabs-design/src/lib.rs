@@ -38,6 +38,7 @@ pub struct WidgetTheme {
     pub tokens: BTreeMap<String, String>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThemeSummary {

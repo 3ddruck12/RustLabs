@@ -8,10 +8,17 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum TimerMode {
+    Off,
+    Countdown,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TimerSnapshot {
-    pub mode: &'static str,
+    pub mode: TimerMode,
     pub running: bool,
     pub remaining_seconds: u64,
     pub duration_seconds: u64,
@@ -72,7 +79,7 @@ impl TimerHub {
 fn snapshot(countdown: &Countdown) -> TimerSnapshot {
     let Some(started) = countdown.started else {
         return TimerSnapshot {
-            mode: "off",
+            mode: TimerMode::Off,
             running: false,
             remaining_seconds: 0,
             duration_seconds: 0,
@@ -83,7 +90,7 @@ fn snapshot(countdown: &Countdown) -> TimerSnapshot {
     let duration_seconds = countdown.duration.as_secs();
     let remaining = countdown.duration.saturating_sub(elapsed);
     TimerSnapshot {
-        mode: "countdown",
+        mode: TimerMode::Countdown,
         running: !remaining.is_zero(),
         remaining_seconds: remaining.as_secs(),
         duration_seconds,
@@ -98,13 +105,13 @@ mod tests {
     #[test]
     fn countdown_starts_and_stops() {
         let hub = TimerHub::new();
-        assert_eq!(hub.snapshot().mode, "off");
+        assert_eq!(hub.snapshot().mode, TimerMode::Off);
         let running = hub.start(60);
-        assert_eq!(running.mode, "countdown");
+        assert_eq!(running.mode, TimerMode::Countdown);
         assert_eq!(running.duration_seconds, 60);
         assert!(running.running);
         assert!(running.remaining_seconds <= 60);
-        assert_eq!(hub.stop().mode, "off");
+        assert_eq!(hub.stop().mode, TimerMode::Off);
     }
 
     #[test]

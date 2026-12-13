@@ -76,7 +76,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config libssl-dev \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev patchelf libxdo-dev libglib2.0-dev
+            librsvg2-dev patchelf libxdo-dev libglib2.0-dev \
+            libx11-dev libxcb1-dev libwayland-dev
 
       - name: Fetch the OBS 32.1.0 runtime
         run: ./scripts/fetch-obs.sh --linux
@@ -91,6 +92,16 @@ jobs:
       - name: Install desktop dependencies
         working-directory: apps/desktop
         run: npm ci
+
+      - name: Generate the TypeScript bindings
+        working-directory: apps/desktop
+        env:
+          LIBOBS_PATH: ${{ github.workspace }}/obs-dist/32.1.0/lib/x86_64-linux-gnu
+          RUSTLABS_OBS_ROOT: ${{ github.workspace }}/obs-dist/32.1.0
+        run: npm run bindings
+
+      - name: Check generated bindings
+        run: git diff --exit-code -- apps/desktop/src/app/bindings.ts
 
       - name: Build the Angular app
         working-directory: apps/desktop

@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --host 127.0.0.1 --port 1420",
+    "bindings": "cargo run --manifest-path src-tauri/Cargo.toml --bin export_bindings",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",

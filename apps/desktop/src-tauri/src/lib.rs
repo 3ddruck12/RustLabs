@@ -13,7 +13,9 @@ use std::time::Duration;
 use obs_runtime::{ObsRuntime, RuntimeConfig, SourceTransform, StreamSettings};
 use preview::{CssRect, Placement, PreviewPopup};
 use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
+use specta_typescript::Typescript;
 use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri_specta::{collect_commands, Builder as SpectaBuilder};
 use timer::TimerHub;
 
 struct AppState {
@@ -735,6 +737,82 @@ fn restart_app() -> Result<(), String> {
         .spawn()
         .map_err(|err| format!("Could not restart RustLabs: {err}"))?;
     std::process::exit(0);
+}
+
+fn specta_builder() -> SpectaBuilder<tauri::Wry> {
+    SpectaBuilder::<tauri::Wry>::new()
+        .dangerously_cast_bigints_to_number()
+        .commands(collect_commands![
+            theme_variables,
+            themes_list,
+            theme_active,
+            theme_apply,
+            crash_report,
+            dismiss_crash_report,
+            restart_app,
+            timer_snapshot,
+            timer_start,
+            timer_stop,
+            overlay_timer_url,
+            set_preview_bounds,
+            set_overlay_url,
+            studio_snapshot,
+            set_source_visible,
+            start_recording,
+            stop_recording,
+            start_stream,
+            stop_stream,
+            create_scene,
+            switch_scene,
+            switch_scene_fade,
+            set_studio_mode,
+            cut_to_program,
+            set_source_locked,
+            test_overlay,
+            delete_scene,
+            duplicate_scene,
+            add_source,
+            remove_source,
+            list_windows,
+            list_games,
+            set_audio_muted,
+            set_audio_volume,
+            set_audio_monitor,
+            set_audio_sync,
+            studio_health,
+            stream_summary,
+            move_source,
+            place_source,
+            apply_template,
+            import_obs_collection,
+            virtual_camera_devices,
+            start_virtual_camera,
+            stop_virtual_camera,
+            virtual_camera_active,
+            source_inspector,
+            set_source_field,
+            set_source_transform,
+            focus_source,
+            preview_selection,
+            add_source_filter,
+            remove_source_filter,
+            set_filter_field,
+            audio_levels,
+            undo,
+            redo
+        ])
+}
+
+/// Write the TypeScript command bindings next to the Angular app.
+pub fn export_bindings() -> Result<(), String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("src")
+        .join("app")
+        .join("bindings.ts");
+    specta_builder()
+        .export(Typescript::default(), path)
+        .map_err(|err| err.to_string())
 }
 
 pub fn run() {

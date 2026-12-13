@@ -18,11 +18,14 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-obs-runtime = { path = "../../../crates/obs-runtime" }
-rustlabs-design = { path = "../../../crates/rustlabs-design" }
+obs-runtime = { path = "../../../crates/obs-runtime", features = ["specta"] }
+rustlabs-design = { path = "../../../crates/rustlabs-design", features = ["specta"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+specta-typescript = "0.0.16"
 tauri = { version = "2", features = [] }
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 tiny_http = "0.12"
 tracing = { workspace = true }
 tracing-appender = { workspace = true }

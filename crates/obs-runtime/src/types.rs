@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 /// Which video encoder a recording or stream should use.
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VideoEncoderChoice {
     /// Software H.264. This is the predictable choice for tests.
@@ -11,6 +12,7 @@ pub enum VideoEncoderChoice {
     Auto,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncoderInfo {
     pub id: String,
@@ -18,6 +20,7 @@ pub struct EncoderInfo {
     pub codec: String,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapabilitiesSnapshot {
     pub encoders: Vec<EncoderInfo>,
@@ -48,6 +51,7 @@ pub struct RecordingInfo {
     pub video_encoder_id: String,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioSource {
@@ -62,6 +66,7 @@ pub struct StudioSource {
     pub height: f32,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioChannel {
@@ -73,6 +78,7 @@ pub struct AudioChannel {
     pub sync_ms: i32,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldOption {
@@ -80,6 +86,7 @@ pub struct FieldOption {
     pub value: String,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceField {
@@ -94,6 +101,7 @@ pub struct SourceField {
     pub options: Vec<FieldOption>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceTransform {
@@ -109,6 +117,7 @@ pub struct SourceTransform {
     pub locked: bool,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppliedFilter {
@@ -117,6 +126,7 @@ pub struct AppliedFilter {
     pub fields: Vec<SourceField>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FilterChoice {
@@ -124,6 +134,7 @@ pub struct FilterChoice {
     pub label: String,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceInspector {
@@ -135,6 +146,7 @@ pub struct SourceInspector {
     pub available_filters: Vec<FilterChoice>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioLevel {
@@ -142,6 +154,7 @@ pub struct AudioLevel {
     pub level: f32,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioHealth {
@@ -153,6 +166,7 @@ pub struct StudioHealth {
     pub message: Option<String>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamSummary {
@@ -162,6 +176,7 @@ pub struct StreamSummary {
     pub recording_path: Option<String>,
 }
 
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioSnapshot {

@@ -140,9 +140,9 @@ PLAN.md
 - [x] Startup: resolve OBS data/plugin paths, load modules, reset video (canvas/output resolution, FPS) and audio
 - [x] `tracing` logging with file output, plus libobs log forwarding
 - [x] Tauri v2 + Angular app shell: main window, dark theme, layout with resizable docks
-- [ ] `tauri-specta` type generation wired into the Angular build
+- [x] `tauri-specta` type generation wired into the Angular build (`npm run bindings`, checked by CI)
 - [x] Crash handling: catch panics, write a crash report, offer "restart" on next launch
-- [x] CI: Linux and Windows check/build, `cargo fmt`, `cargo clippy -D warnings`, design/MCP tests and the Angular production build
+- [x] CI: Linux and Windows check/build, `cargo fmt`, `cargo clippy -D warnings`, design/MCP tests, generated-binding drift check and the Angular production build
 - [ ] CI: macOS, Angular unit tests (`ng test`) and a packaged release smoke test
 
 **Exit criteria:** the app launches, shows a live preview of one display capture, and shuts down cleanly without leaking OBS objects (check refcounts in debug).
