@@ -100,18 +100,27 @@ impl Theme {
     /// Base `color.accent` becomes `--rustlabs-color-accent`; widget
     /// `timer.radius` becomes `--rustlabs-timer-radius`.
     pub fn css_variables(&self, widget: &str) -> Vec<(String, String)> {
+        self.css_variables_for(&[widget])
+    }
+
+    /// Flatten the base tokens and several widget token sets at once.
+    ///
+    /// Later widgets win when they define the same variable, so callers should
+    /// list the most specific widget last.
+    pub fn css_variables_for(&self, widgets: &[&str]) -> Vec<(String, String)> {
         let mut variables: Vec<(String, String)> = self
             .tokens
             .iter()
             .map(|(key, value)| (css_variable(key), value.clone()))
             .collect();
-        if let Some(style) = self.widgets.get(widget) {
-            variables.extend(
-                style
-                    .tokens
-                    .iter()
-                    .map(|(key, value)| (css_variable(&format!("{widget}.{key}")), value.clone())),
-            );
+        for widget in widgets {
+            if let Some(style) = self.widgets.get(*widget) {
+                variables.extend(
+                    style.tokens.iter().map(|(key, value)| {
+                        (css_variable(&format!("{widget}.{key}")), value.clone())
+                    }),
+                );
+            }
         }
         variables
     }
@@ -139,6 +148,34 @@ impl Default for Theme {
                     ("radius".into(), "999px".into()),
                     ("padding".into(), "8px 14px".into()),
                     ("shadow".into(), "0 8px 30px rgba(0, 0, 0, 0.35)".into()),
+                ]),
+            },
+        );
+        theme.widgets.insert(
+            "alert".into(),
+            WidgetTheme {
+                layout: Some("card".into()),
+                tokens: BTreeMap::from([
+                    ("radius".into(), "14px".into()),
+                    ("padding".into(), "18px 22px".into()),
+                    ("background".into(), "rgba(8, 12, 18, 0.82)".into()),
+                    ("border".into(), "1px solid rgba(132, 220, 61, 0.45)".into()),
+                    ("shadow".into(), "0 18px 50px rgba(0, 0, 0, 0.45)".into()),
+                ]),
+            },
+        );
+        theme.widgets.insert(
+            "dock".into(),
+            WidgetTheme {
+                layout: Some("panel".into()),
+                tokens: BTreeMap::from([
+                    ("background".into(), "#12181f".into()),
+                    ("radius".into(), "8px".into()),
+                    (
+                        "border".into(),
+                        "1px solid rgba(255, 255, 255, 0.06)".into(),
+                    ),
+                    ("padding".into(), "6px 12px 8px".into()),
                 ]),
             },
         );

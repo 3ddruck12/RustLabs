@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -1577,6 +1577,109 @@ impl Session {
         Ok(())
     }
 
+    pub(crate) fn import_obs_collection(&mut self, path: &Path) -> Result<String, RuntimeError> {
+        let text = std::fs::read_to_string(path).map_err(|err| {
+            RuntimeError::message(format!("Couldn't read the OBS collection: {err}"))
+        })?;
+        let root: serde_json::Value = serde_json::from_str(&text).map_err(|err| {
+            RuntimeError::message(format!("The OBS collection is not valid JSON: {err}"))
+        })?;
+        let scenes = root
+            .get("scenes")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| RuntimeError::message("The OBS collection has no scenes."))?;
+        let definitions: HashMap<&str, &serde_json::Value> = root
+            .get("sources")
+            .and_then(serde_json::Value::as_array)
+            .map(|sources| {
+                sources
+                    .iter()
+                    .filter_map(|source| {
+                        source
+                            .get("name")
+                            .and_then(serde_json::Value::as_str)
+                            .map(|name| (name, source))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let mut imported_scenes = 0usize;
+        let mut imported_sources = 0usize;
+        let mut unsupported = 0usize;
+        for scene in scenes {
+            let Some(scene_name) = scene.get("name").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            self.create_scene(scene_name)?;
+            imported_scenes += 1;
+            let Some(sources) = scene.get("sources").and_then(serde_json::Value::as_array) else {
+                continue;
+            };
+            for item in sources {
+                let name = item
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                if name.is_empty() {
+                    continue;
+                }
+                // OBS stores source definitions once at the top level and puts
+                // only names, transforms and visibility in each scene item.
+                let definition = definitions.get(name).copied().unwrap_or(item);
+                let Some(id) = definition.get("id").and_then(serde_json::Value::as_str) else {
+                    continue;
+                };
+                if matches!(
+                    id,
+                    "wasapi_output_capture"
+                        | "wasapi_input_capture"
+                        | "pulse_output_capture"
+                        | "pulse_input_capture"
+                        | "alsa_input_capture"
+                ) {
+                    continue;
+                }
+                let settings = definition
+                    .get("settings")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Null);
+                let Some((kind, detail)) = map_obs_source(id, &settings) else {
+                    unsupported += 1;
+                    continue;
+                };
+                if let Err(err) = self.add_source(kind, name, &detail) {
+                    tracing::warn!(%err, source = name, "skipped an imported OBS source");
+                    unsupported += 1;
+                    continue;
+                }
+                imported_sources += 1;
+                if !settings.is_null() {
+                    let json = settings.to_string();
+                    if let Err(err) = self.apply_settings_json(name, &json) {
+                        tracing::debug!(%err, source = name, "some imported settings were not applied");
+                    }
+                }
+                if let Some(transform) = obs_transform(item) {
+                    if let Err(err) = self.set_source_transform(name, transform) {
+                        tracing::debug!(%err, source = name, "some imported transform was not applied");
+                    }
+                }
+                if item.get("visible").and_then(serde_json::Value::as_bool) == Some(false) {
+                    let _ = self.set_source_visible(name, false);
+                }
+            }
+        }
+        if imported_scenes == 0 {
+            return Err(RuntimeError::message(
+                "The OBS collection has no usable scenes.",
+            ));
+        }
+        Ok(format!(
+            "Imported {imported_scenes} scene(s), {imported_sources} source(s); {unsupported} unsupported item(s) skipped."
+        ))
+    }
+
     pub(crate) fn apply_template(&mut self, template: &str) -> Result<(), RuntimeError> {
         self.ensure_display_scene()?;
         match template {
@@ -2888,6 +2991,7 @@ impl LevelTap {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        crate::virtual_camera::stop();
         if let Some(recording) = self.recording.take() {
             if let Err(err) = recording.stop() {
                 tracing::warn!(%err, "recording stop during shutdown failed");
@@ -3044,6 +3148,106 @@ fn source_box(
         alignment,
         rotation,
     )
+}
+
+fn map_obs_source(id: &str, settings: &serde_json::Value) -> Option<(&'static str, String)> {
+    let text = |key: &str| {
+        settings
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    match id {
+        "monitor_capture" | "xshm_input" | "xshm_input_v2" | "display_capture" => {
+            Some(("display", String::new()))
+        }
+        "pipewire-desktop-capture-source" | "pipewire-screen-capture-source" => {
+            Some(("display", String::new()))
+        }
+        "window_capture" | "xcomposite_input" => Some((
+            "window",
+            settings
+                .get("window")
+                .or_else(|| settings.get("title"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+        )),
+        "pipewire-window-capture-source" => Some((
+            "window",
+            settings
+                .get("window")
+                .or_else(|| settings.get("title"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+        )),
+        "game_capture" => Some((
+            "game",
+            settings
+                .get("title")
+                .or_else(|| settings.get("window"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+        )),
+        "dshow_input" | "v4l2_input" | "pipewire-camera-source" => {
+            Some(("webcam", text("video_device_id")))
+        }
+        "text_gdiplus" | "text_ft2_source" | "text_ft2_source_v2" => Some(("text", text("text"))),
+        "image_source" => Some(("image", text("file"))),
+        "ffmpeg_source" => Some(("media", text("local_file"))),
+        "browser_source" => Some(("browser", text("url"))),
+        "color_source" => {
+            let width = settings
+                .get("width")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0);
+            Some((
+                "color",
+                if width >= 1000 { "backdrop" } else { "" }.to_string(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+fn obs_transform(source: &serde_json::Value) -> Option<SourceTransform> {
+    let pos = source.get("pos");
+    let scale = source.get("scale");
+    let crop = source.get("crop");
+    let number = |value: Option<&serde_json::Value>, key: &str| {
+        value
+            .and_then(|value| value.get(key))
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0) as f32
+    };
+    let integer = |value: Option<&serde_json::Value>, key: &str| {
+        value
+            .and_then(|value| value.get(key))
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0) as i32
+    };
+    let has_any = pos.is_some() || scale.is_some() || crop.is_some();
+    if !has_any {
+        return None;
+    }
+    Some(SourceTransform {
+        x: number(pos, "x"),
+        y: number(pos, "y"),
+        scale_x: number(scale, "x").max(0.01),
+        scale_y: number(scale, "y").max(0.01),
+        rotation: source
+            .get("rotation")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0) as f32,
+        crop_left: integer(crop, "left"),
+        crop_top: integer(crop, "top"),
+        crop_right: integer(crop, "right"),
+        crop_bottom: integer(crop, "bottom"),
+        locked: false,
+    })
 }
 
 fn source_extent(kind: &str, settings: &str, detail: &str) -> (f32, f32) {
@@ -3619,5 +3823,48 @@ fn absolute_path(path: &Path) -> Result<PathBuf, RuntimeError> {
             .map_err(|err| {
                 RuntimeError::message(format!("Couldn't resolve the output path: {err}"))
             })
+    }
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    #[test]
+    fn maps_common_obs_sources_to_runtime_kinds() {
+        let window = serde_json::json!({ "window": "Game: Rust" });
+        assert_eq!(
+            map_obs_source("window_capture", &window),
+            Some(("window", "Game: Rust".to_string()))
+        );
+        assert_eq!(
+            map_obs_source("monitor_capture", &serde_json::json!({})),
+            Some(("display", String::new()))
+        );
+        let media = serde_json::json!({ "local_file": "/tmp/music.mp3" });
+        assert_eq!(
+            map_obs_source("ffmpeg_source", &media),
+            Some(("media", "/tmp/music.mp3".to_string()))
+        );
+        assert_eq!(
+            map_obs_source("unknown_source", &serde_json::json!({})),
+            None
+        );
+    }
+
+    #[test]
+    fn reads_obs_transform_and_crop() {
+        let source = serde_json::json!({
+            "pos": { "x": 12.0, "y": 34.0 },
+            "scale": { "x": 0.5, "y": 0.75 },
+            "crop": { "left": 2, "top": 4, "right": 6, "bottom": 8 },
+            "rotation": 90.0
+        });
+        let transform = obs_transform(&source).expect("transform");
+        assert_eq!(transform.x, 12.0);
+        assert_eq!(transform.y, 34.0);
+        assert_eq!(transform.scale_x, 0.5);
+        assert_eq!(transform.crop_left, 2);
+        assert_eq!(transform.rotation, 90.0);
     }
 }

@@ -2640,6 +2640,7 @@ dependencies = [
 name = "obs-runtime"
 version = "0.2.1"
 dependencies = [
+ "libc",
  "libobs",
  "libobs-simple",
  "libobs-wrapper",

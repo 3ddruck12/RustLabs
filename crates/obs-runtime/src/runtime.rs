@@ -269,6 +269,33 @@ impl ObsRuntime {
         })
     }
 
+    pub fn import_obs_collection(&self, path: &Path) -> Result<String, RuntimeError> {
+        let path = path.to_path_buf();
+        self.call(Duration::from_secs(60), move |session| {
+            session.import_obs_collection(&path)
+        })
+    }
+
+    pub fn start_virtual_camera(&self, device: &str) -> Result<(), RuntimeError> {
+        let device = device.to_string();
+        self.call(Duration::from_secs(15), move |_session| {
+            crate::virtual_camera::start(&device).map_err(RuntimeError::message)
+        })
+    }
+
+    pub fn stop_virtual_camera(&self) -> Result<(), RuntimeError> {
+        self.call(Duration::from_secs(15), move |_session| {
+            crate::virtual_camera::stop();
+            Ok(())
+        })
+    }
+
+    pub fn virtual_camera_active(&self) -> Result<bool, RuntimeError> {
+        self.call(Duration::from_secs(2), move |_session| {
+            Ok(crate::virtual_camera::is_active())
+        })
+    }
+
     pub fn set_audio_monitor(&self, name: &str, mode: &str) -> Result<(), RuntimeError> {
         let name = name.to_string();
         let mode = mode.to_string();

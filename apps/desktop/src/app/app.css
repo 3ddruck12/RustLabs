@@ -801,7 +801,7 @@ select:focus {
   grid-template-columns: minmax(180px, 0.92fr) minmax(200px, 1.02fr) minmax(320px, 1.55fr);
   height: 232px;
   min-height: 0;
-  background: #10161c;
+  background: var(--rustlabs-dock-background, #10161c);
 }
 
 .dock.stacked {
@@ -815,7 +815,8 @@ select:focus {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #12181f;
+  background: var(--rustlabs-dock-background, #12181f);
+  border-radius: var(--rustlabs-dock-radius, 8px);
 }
 
 .stage.side-right .side-dock { box-shadow: inset 1px 0 0 var(--line); }
@@ -839,6 +840,7 @@ select:focus {
   min-width: 0;
   min-height: 0;
   padding: 6px 12px 8px;
+  border-radius: var(--rustlabs-dock-radius, 8px);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -2013,5 +2015,69 @@ button:disabled { opacity: 0.4; }
 .lamp { background: linear-gradient(160deg, #6a4a28, #1d3344 60%); }
 .hold { background: linear-gradient(160deg, #243656, #3a2a4a 70%); }
 
-.help-card { max-width: 480px; margin-top: 28px; }
+.help-card {
+  max-width: 480px;
+  margin-top: 28px;
+  padding: var(--rustlabs-alert-padding, 18px 22px);
+  border: var(--rustlabs-alert-border, 1px solid rgba(132, 220, 61, 0.45));
+  border-radius: var(--rustlabs-alert-radius, 14px);
+  background: var(--rustlabs-alert-background, rgba(8, 12, 18, 0.82));
+  box-shadow: var(--rustlabs-alert-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
+}
 .help-card h2 { margin: 0 0 6px; }
+
+.chat-state {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chat-state.on {
+  color: var(--rustlabs-color-accent, #84dc3d);
+}
+
+.chat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+
+.chat-controls select,
+.chat-controls input {
+  height: 28px;
+  min-width: 0;
+  flex: 1 1 90px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: #0c141a;
+  color: var(--ink);
+}
+
+.chat-controls input[type='password'] {
+  flex-basis: 110px;
+}
+
+.chat-log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 2px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.chat-msg {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg strong {
+  margin-right: 6px;
+  font-weight: 700;
+}

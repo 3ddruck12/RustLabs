@@ -131,7 +131,17 @@ impl McpServer {
                 if tool_name == "theme_apply" {
                     self.apply(&name)?;
                 }
-                serde_json::to_string_pretty(&theme.css_variables(widget)).map_err(internal)?
+                let widgets: Vec<&str> = if widget == "all" {
+                    vec!["timer", "alert", "dock"]
+                } else {
+                    widget
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|w| !w.is_empty())
+                        .collect()
+                };
+                serde_json::to_string_pretty(&theme.css_variables_for(&widgets))
+                    .map_err(internal)?
             }
             other => {
                 return Err((-32602, format!("unknown tool: {other}")));

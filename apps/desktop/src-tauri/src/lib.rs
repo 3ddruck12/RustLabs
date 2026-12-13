@@ -56,7 +56,7 @@ impl ThemeState {
     }
 
     fn variables(&self) -> Vec<(String, String)> {
-        self.theme.css_variables("timer")
+        self.theme.css_variables_for(&["timer", "alert", "dock"])
     }
 
     fn refresh(&mut self) {
@@ -496,6 +496,52 @@ fn apply_template(state: State<AppState>, template: String) -> Result<(), String
 }
 
 #[tauri::command]
+fn import_obs_collection(state: State<AppState>, path: String) -> Result<String, String> {
+    state
+        .runtime
+        .import_obs_collection(&expand_home(&path))
+        .map_err(|err| err.to_string())
+}
+
+fn expand_home(path: &str) -> std::path::PathBuf {
+    if let Some(rest) = path.strip_prefix("~/") {
+        if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+            return std::path::PathBuf::from(home).join(rest);
+        }
+    }
+    std::path::PathBuf::from(path)
+}
+
+#[tauri::command]
+fn virtual_camera_devices() -> Vec<obs_runtime::virtual_camera::VirtualCameraDevice> {
+    obs_runtime::virtual_camera::list_devices()
+}
+
+#[tauri::command]
+fn start_virtual_camera(state: State<AppState>, device: String) -> Result<(), String> {
+    state
+        .runtime
+        .start_virtual_camera(&device)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn stop_virtual_camera(state: State<AppState>) -> Result<(), String> {
+    state
+        .runtime
+        .stop_virtual_camera()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn virtual_camera_active(state: State<AppState>) -> Result<bool, String> {
+    state
+        .runtime
+        .virtual_camera_active()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 fn set_audio_muted(state: State<AppState>, name: String, muted: bool) -> Result<(), String> {
     state
         .runtime
@@ -678,6 +724,11 @@ pub fn run() {
             move_source,
             place_source,
             apply_template,
+            import_obs_collection,
+            virtual_camera_devices,
+            start_virtual_camera,
+            stop_virtual_camera,
+            virtual_camera_active,
             source_inspector,
             set_source_field,
             set_source_transform,

@@ -222,6 +222,18 @@ interface StreamSummary {
   recordingPath: string | null;
 }
 
+interface ChatMessage {
+  id: number;
+  author: string;
+  text: string;
+  color: string;
+}
+
+interface VirtualCameraDevice {
+  path: string;
+  name: string;
+}
+
 interface ThemeSummary {
   name: string;
   description: string;
@@ -365,6 +377,18 @@ export class App {
   protected readonly timerOverlayUrl = signal('');
   protected readonly themes = signal<ThemeSummary[]>([]);
   protected readonly streamSummary = signal<StreamSummary | null>(null);
+  protected readonly chatProvider = signal<'twitch' | 'youtube'>('twitch');
+  protected readonly chatChannel = signal(readSetting('rustlabs.chatChannel'));
+  protected readonly chatApiKey = signal(readSetting('rustlabs.chatApiKey'));
+  protected readonly chatMessages = signal<ChatMessage[]>([]);
+  protected readonly chatConnected = signal(false);
+  protected readonly virtualCameraDevices = signal<VirtualCameraDevice[]>([]);
+  protected readonly virtualCameraDevice = signal(readSetting('rustlabs.virtualCameraDevice'));
+  protected readonly virtualCameraActive = signal(false);
+  protected readonly obsCollectionPath = signal('');
+  private chatSocket: WebSocket | null = null;
+  private chatPoll: number | null = null;
+  private chatMessageId = 0;
   protected readonly activeTheme = signal('');
   protected readonly showSceneForm = signal(false);
   protected readonly sceneDraft = signal('');
@@ -509,6 +533,7 @@ export class App {
     this.persistLayouts();
     this.applyTheme();
     this.loadThemes();
+    this.loadVirtualCamera();
     this.pollTimer();
     this.loadOverlayUrl();
     window.setInterval(() => this.applyTheme(), 2000);
@@ -1612,6 +1637,262 @@ export class App {
     invoke<StreamSummary | null>('stream_summary')
       .then((summary) => this.streamSummary.set(summary))
       .catch(() => undefined);
+  }
+
+  protected importObsCollection(): void {
+    const path = this.obsCollectionPath().trim();
+    if (!path) {
+      return;
+    }
+    invoke<string>('import_obs_collection', { path })
+      .then((message) => {
+        this.note(message);
+        return this.refresh();
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private loadVirtualCamera(): void {
+    invoke<VirtualCameraDevice[]>('virtual_camera_devices')
+      .then((devices) => {
+        this.virtualCameraDevices.set(devices);
+        if (!this.virtualCameraDevice() && devices.length > 0) {
+          this.setVirtualCameraDevice(devices[0].path);
+        }
+      })
+      .catch(() => undefined);
+    invoke<boolean>('virtual_camera_active')
+      .then((active) => this.virtualCameraActive.set(active))
+      .catch(() => undefined);
+  }
+
+  protected setVirtualCameraDevice(path: string): void {
+    this.virtualCameraDevice.set(path);
+    writeSetting('rustlabs.virtualCameraDevice', path);
+  }
+
+  protected toggleVirtualCamera(): void {
+    if (this.virtualCameraActive()) {
+      invoke('stop_virtual_camera')
+        .then(() => {
+          this.virtualCameraActive.set(false);
+          this.note('Virtual camera stopped');
+        })
+        .catch((error: unknown) => this.status.set(this.message(error)));
+      return;
+    }
+    const device = this.virtualCameraDevice();
+    if (!device) {
+      this.status.set('No v4l2loopback device found. Load the module first.');
+      return;
+    }
+    invoke('start_virtual_camera', { device })
+      .then(() => {
+        this.virtualCameraActive.set(true);
+        this.note(`Virtual camera started on ${device}`);
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected connectChat(): void {
+    this.disconnectChat();
+    const channel = this.chatChannel().trim();
+    if (!channel) {
+      this.status.set('Enter a Twitch channel or YouTube video/channel ID.');
+      return;
+    }
+    writeSetting('rustlabs.chatChannel', channel);
+    writeSetting('rustlabs.chatApiKey', this.chatApiKey());
+    if (this.chatProvider() === 'twitch') {
+      this.connectTwitch(channel);
+    } else {
+      void this.connectYouTube(channel, this.chatApiKey().trim());
+    }
+  }
+
+  protected disconnectChat(): void {
+    if (this.chatSocket) {
+      const socket = this.chatSocket;
+      this.chatSocket = null;
+      socket.close();
+    }
+    if (this.chatPoll !== null) {
+      window.clearInterval(this.chatPoll);
+      this.chatPoll = null;
+    }
+    this.chatConnected.set(false);
+  }
+
+  protected clearChat(): void {
+    this.chatMessages.set([]);
+  }
+
+  private connectTwitch(channel: string): void {
+    const name = channel.replace(/^#/, '').trim().toLowerCase();
+    const socket = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+    this.chatSocket = socket;
+    socket.onopen = () => {
+      socket.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+      socket.send('PASS SCHMOOPIIE');
+      socket.send(`NICK justinfan${Math.floor(Math.random() * 90000) + 10000}`);
+      socket.send(`JOIN #${name}`);
+      this.chatConnected.set(true);
+      this.note(`Reading Twitch chat from #${name}`);
+    };
+    socket.onmessage = (event) => {
+      for (const line of String(event.data).split('\r\n')) {
+        if (!line) {
+          continue;
+        }
+        if (line.startsWith('PING')) {
+          socket.send('PONG :tmi.twitch.tv');
+          continue;
+        }
+        let rest = line;
+        let color = '#84dc3d';
+        if (line.startsWith('@')) {
+          const space = line.indexOf(' ');
+          const tags = line.slice(1, space).split(';');
+          rest = line.slice(space + 1);
+          for (const tag of tags) {
+            if (tag.startsWith('color=')) {
+              color = tag.slice(6) || color;
+            }
+          }
+        }
+        const match = rest.match(/^:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/);
+        if (match) {
+          this.pushChat(match[1], match[2], color);
+        }
+      }
+    };
+    socket.onclose = () => {
+      if (this.chatSocket === socket) {
+        this.chatConnected.set(false);
+        this.chatSocket = null;
+      }
+    };
+    socket.onerror = () => {
+      this.status.set('Could not connect to Twitch chat.');
+    };
+  }
+
+  private async connectYouTube(channel: string, key: string): Promise<void> {
+    if (!key) {
+      this.status.set('A YouTube API key is required for chat.');
+      return;
+    }
+    try {
+      const liveChatId = await this.resolveYouTubeChat(channel, key);
+      if (!liveChatId) {
+        throw new Error('No active YouTube live chat was found.');
+      }
+      this.chatConnected.set(true);
+      this.note('Reading YouTube live chat');
+      let pageToken: string | null = null;
+      const poll = async (): Promise<void> => {
+        const params = new URLSearchParams({
+          liveChatId,
+          part: 'snippet,authorDetails',
+          maxResults: '200',
+          key,
+        });
+        if (pageToken) {
+          params.set('pageToken', pageToken);
+        }
+        const response = await fetch(
+          `https://www.googleapis.com/youtube/v3/liveChat/messages?${params}`,
+        );
+        if (!response.ok) {
+          throw new Error(`YouTube chat returned ${response.status}`);
+        }
+        const data = (await response.json()) as {
+          nextPageToken?: string;
+          items?: Array<{
+            snippet?: { displayMessage?: string };
+            authorDetails?: { displayName?: string };
+          }>;
+        };
+        pageToken = data.nextPageToken ?? pageToken;
+        for (const item of data.items ?? []) {
+          this.pushChat(
+            item.authorDetails?.displayName ?? 'YouTube',
+            item.snippet?.displayMessage ?? '',
+            '#ff5c5c',
+          );
+        }
+      };
+      await poll();
+      this.chatPoll = window.setInterval(() => {
+        void poll().catch((error: unknown) => {
+          this.status.set(this.message(error));
+          this.disconnectChat();
+        });
+      }, 5000);
+    } catch (error) {
+      this.status.set(this.message(error));
+      this.chatConnected.set(false);
+    }
+  }
+
+  private async resolveYouTubeChat(channel: string, key: string): Promise<string> {
+    let videoId = channel;
+    const match = channel.match(/(?:v=|youtu\.be\/|\/live\/)([\w-]{6,})/);
+    if (match) {
+      videoId = match[1];
+    }
+    if (/^UC[\w-]{10,}$/.test(channel)) {
+      const search = new URLSearchParams({
+        part: 'id',
+        channelId: channel,
+        eventType: 'live',
+        type: 'video',
+        maxResults: '1',
+        key,
+      });
+      const response = await fetch(
+        `https://www.googleapis.com/youtube/v3/search?${search}`,
+      );
+      if (!response.ok) {
+        throw new Error(`YouTube search returned ${response.status}`);
+      }
+      const data = (await response.json()) as {
+        items?: Array<{ id?: { videoId?: string } }>;
+      };
+      videoId = data.items?.[0]?.id?.videoId ?? '';
+    }
+    if (!videoId) {
+      return '';
+    }
+    const params = new URLSearchParams({
+      part: 'liveStreamingDetails',
+      id: videoId,
+      key,
+    });
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?${params}`,
+    );
+    if (!response.ok) {
+      throw new Error(`YouTube videos returned ${response.status}`);
+    }
+    const data = (await response.json()) as {
+      items?: Array<{ liveStreamingDetails?: { activeLiveChatId?: string } }>;
+    };
+    return data.items?.[0]?.liveStreamingDetails?.activeLiveChatId ?? '';
+  }
+
+  private pushChat(author: string, text: string, color: string): void {
+    const message = text.trim();
+    if (!message) {
+      return;
+    }
+    const entry: ChatMessage = {
+      id: ++this.chatMessageId,
+      author,
+      text: message.slice(0, 500),
+      color,
+    };
+    this.chatMessages.update((messages) => [...messages.slice(-199), entry]);
   }
 
   private loadThemes(): void {

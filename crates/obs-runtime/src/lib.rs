@@ -16,6 +16,7 @@ mod platform;
 mod runtime;
 mod session;
 mod types;
+pub mod virtual_camera;
 
 pub use error::RuntimeError;
 pub use paths::{data_dir, videos_dir};

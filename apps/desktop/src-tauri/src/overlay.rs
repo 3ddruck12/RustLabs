@@ -175,6 +175,6 @@ fn current_theme_variables() -> Vec<(String, String)> {
     store
         .resolve(&active)
         .or_else(|_| store.resolve("Neon Mint"))
-        .map(|theme| theme.css_variables("timer"))
+        .map(|theme| theme.css_variables_for(&["timer", "alert", "dock"]))
         .unwrap_or_default()
 }

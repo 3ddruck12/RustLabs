@@ -635,8 +635,31 @@
     <section class="pane chat-pane">
       <div class="pane-head">
         <h2>{{ 'Chat' | t }}</h2>
+        <span class="chat-state" [class.on]="chatConnected()">{{ chatConnected() ? ('Connected' | t) : ('Offline' | t) }}</span>
       </div>
-      <p class="hint">{{ 'Chat is not connected to a channel.' | t }}</p>
+      <div class="chat-controls">
+        <select [value]="chatProvider()" (change)="chatProvider.set(textValue($event) === 'youtube' ? 'youtube' : 'twitch')" [attr.aria-label]="'Chat provider' | t">
+          <option value="twitch">Twitch</option>
+          <option value="youtube">YouTube</option>
+        </select>
+        <input [value]="chatChannel()" (input)="chatChannel.set(textValue($event))" [placeholder]="chatProvider() === 'twitch' ? 'channel' : 'video or channel ID'" spellcheck="false" />
+        @if (chatProvider() === 'youtube') {
+          <input type="password" [value]="chatApiKey()" (input)="chatApiKey.set(textValue($event))" placeholder="API key" spellcheck="false" />
+        }
+        <button type="button" class="text-btn" (click)="connectChat()">{{ 'Connect' | t }}</button>
+        <button type="button" class="text-btn" (click)="disconnectChat()">{{ 'Disconnect' | t }}</button>
+        <button type="button" class="icon-btn" (click)="clearChat()" [title]="'Clear chat' | t" [attr.aria-label]="'Clear chat' | t">
+          <svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12M10 10v6M14 10v6" /></svg>
+        </button>
+      </div>
+      <div class="chat-log">
+        @for (message of chatMessages(); track message.id) {
+          <p class="chat-msg"><strong [style.color]="message.color">{{ message.author }}</strong> {{ message.text }}</p>
+        }
+        @if (chatMessages().length === 0) {
+          <p class="hint">{{ 'Connect to read Twitch or YouTube chat.' | t }}</p>
+        }
+      </div>
     </section>
   </ng-template>
   <ng-template #previewPane>
@@ -767,6 +790,10 @@
               <button type="button" class="text-btn" (click)="addTimerOverlay()">{{ 'Add timer overlay' | t }}</button>
             </div>
           }
+          <label>{{ 'OBS scene collection' | t }} <input [value]="obsCollectionPath()" (input)="obsCollectionPath.set(textValue($event))" placeholder="~/.config/obs-studio/basic/scenes/*.json" spellcheck="false" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="importObsCollection()">{{ 'Import OBS collection' | t }}</button>
+          </div>
         } @else if (settingsSection() === 'Stream') {
           <label>{{ 'Server' | t }} <input [value]="server()" (input)="server.set($any($event.target).value)" spellcheck="false" /></label>
           <label>{{ 'Stream key' | t }} <input type="password" [value]="streamKey()" (input)="streamKey.set($any($event.target).value)" /></label>
@@ -776,6 +803,19 @@
           <label>{{ 'Replay duration' | t }} <input type="number" min="5" max="120" [value]="replaySeconds()" (change)="replaySeconds.set(numberValue($event))" /></label>
         } @else if (settingsSection() === 'Video') {
           <p class="hint">{{ 'Canvas is 1920×1080 at 60 fps. Hardware encoding is used when the GPU provides it.' | t }}</p>
+          <label>{{ 'Virtual camera device' | t }}
+            <select [value]="virtualCameraDevice()" (change)="setVirtualCameraDevice(textValue($event))">
+              @for (device of virtualCameraDevices(); track device.path) {
+                <option [value]="device.path" [selected]="device.path === virtualCameraDevice()">{{ device.name }} ({{ device.path }})</option>
+              }
+            </select>
+          </label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="toggleVirtualCamera()">{{ virtualCameraActive() ? ('Stop virtual camera' | t) : ('Start virtual camera' | t) }}</button>
+          </div>
+          @if (virtualCameraDevices().length === 0) {
+            <p class="hint">{{ 'Load v4l2loopback first: sudo modprobe v4l2loopback exclusive_caps=1 card_label="RustLabs Camera"' | t }}</p>
+          }
         } @else if (settingsSection() === 'Audio') {
           <p class="hint">{{ 'Desktop and microphone use the default audio devices. Levels are on the mixer.' | t }}</p>
         } @else if (settingsSection() === 'Appearance') {

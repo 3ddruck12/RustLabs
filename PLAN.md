@@ -186,13 +186,14 @@ PLAN.md
 
 ## Phase 5 — Creator features (the Streamlabs-feel)
 
-- [ ] Chat dock: Twitch chat (IRC/EventSub) and YouTube chat in one feed, with platform badges
+- [x] Chat dock: read-only Twitch chat over anonymous IRC and YouTube live chat through the Data API, in one feed
+- [ ] Chat extras: platform badges, sending messages, and EventSub/API auth
 - [ ] Events feed: follows, subs, raids, bits, donations (Twitch EventSub + YouTube)
 - [ ] Alerts & widgets: one-click "add alert box" that takes a Streamlabs/StreamElements widget URL and creates a sized browser source
 - [ ] Scene collection templates: 3 built-in starter themes (Just Chatting, Gameplay, BRB/Starting Soon)
 - [ ] Custom dock panels: any URL as a dock
 - [ ] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
-- [ ] Linux virtual camera via `v4l2loopback` (optional module; user must load the kernel module)
+- [x] Linux virtual camera via `v4l2loopback` (optional module; user must load the kernel module)
 
 **Design kit and agent authoring (cross-widget, not timer-specific)**
 - [x] `rustlabs-design` crate: versioned `rustlabs.theme/1` schema with design tokens and per-widget overrides
@@ -205,13 +206,13 @@ PLAN.md
 - [x] `rustlabs-mcp` stdio server: tools `theme.list`, `theme.get`, `theme.create`, `theme.update`, `theme.preview`, `theme.apply`, `theme.export`; resources for the schema and sample themes; prompts for brand-to-theme generation
 - [ ] Theme authoring safety: declarative JSON/CSS variables only; optional HTML/CSS templates are sandboxed with an allowlist and no network access; MCP writes only validated themes
 - [ ] CI: schema validation, sample themes, MCP contract tests, and a screenshot of the timer in light/dark themes
-- [ ] Apply the same kit to alerts, custom docks, and future widgets instead of creating timer-only styling
+- [x] Apply the same kit to alerts, custom docks, and future widgets instead of creating timer-only styling
 
 **Exit criteria:** a new user can go from install to live, with alerts and chat visible, in under 10 minutes without reading docs. The timer uses the universal theme schema, and an MCP client can create and preview a new theme without editing app code.
 
 ## Phase 6 — Import, polish, release
 
-- [ ] Import OBS scene collections (`basic/scenes/*.json`) with source type mapping and a report of unsupported items. Linux mapping: `monitor_capture`→`xshm_input` or PipeWire, `window_capture`/`game_capture`→`xcomposite_input` or PipeWire, `dshow_input`→`v4l2_input`, `wasapi_*`→`pulse_*`, `text_gdiplus`→`text_ft2_source`.
+- [x] Import OBS scene collections (`basic/scenes/*.json`) with source type mapping and a report of unsupported items. Linux mapping: `monitor_capture`→`xshm_input` or PipeWire, `window_capture`/`game_capture`→`xcomposite_input` or PipeWire, `dshow_input`→`v4l2_input`, `wasapi_*`→`pulse_*`, `text_gdiplus`→`text_ft2_source`.
 - [ ] Import Streamlabs scene collections where the format is readable. Log anything unsupported.
 - [ ] Load third-party OBS plugins from a plugins folder (same ABI as the bundled OBS version)
 - [ ] First-run wizard: import from OBS/Streamlabs or start from a template

@@ -19,8 +19,14 @@ The product name is RustLabs. The bundled engine is OBS 32.1.0, fetched when you
 - Editor, layout, and overlay pages. The overlay page saves a browser-source URL for an alert box
 - Local recording, and a stream to a custom RTMP server
 - Studio mode, which cuts the program scene over to the one you are editing
+- Starting Soon countdown, a themed timer browser source, and an optional music source
+- A read-only chat dock for Twitch (anonymous IRC) and YouTube (Data API key)
+- OBS scene collection import with source mapping and a report of skipped items
+- Theme tokens for the timer, alerts, and docks, stored as declarative JSON
+- A stream summary with duration, dropped frames, output frames, and the recording path
+- A Linux virtual camera through v4l2loopback, when the kernel module is loaded
 
-The layout page can leave a column for chat. That column is a place in the layout. It is not a connected chat client. Dual output is on the toolbar and stays off, because this build has one canvas.
+The layout page can leave a column for chat. The dock connects to Twitch or YouTube chat. Dual output is on the toolbar and stays off, because this build has one canvas.
 
 ## Installer
 
@@ -57,7 +63,7 @@ The packages are written to `target/release/bundle/deb/` and `target/release/bun
 
 ## Not in this build
 
-Account login, sending one stream to several services, importing a scene collection, and macOS. Linux uses X11/XWayland by default; native Wayland capture is experimental. [PLAN.md](PLAN.md) is the roadmap. A checkbox there is only ticked when that item is actually done.
+Account login, sending one stream to several services, and macOS are not in this build. Linux uses X11/XWayland by default; native Wayland capture is experimental. [PLAN.md](PLAN.md) is the roadmap. A checkbox there is only ticked when that item is actually done.
 
 ## License
 
@@ -101,6 +107,14 @@ scripts/fetch-obs.sh --linux
 The runtime package already includes `obs-browser` and CEF.
 
 The Linux desktop defaults to X11, including XWayland on a Wayland session. That keeps the native preview and XComposite window capture working. To use the PipeWire screen/window picker instead, start with `RUSTLABS_LINUX_BACKEND=wayland`; the native preview is unavailable in that mode. Game capture is mapped to window capture because OBS has no process-hook game capture on Linux.
+
+The virtual camera needs the optional `v4l2loopback` kernel module:
+
+```bash
+sudo modprobe v4l2loopback exclusive_caps=1 card_label="RustLabs Camera"
+```
+
+Choose the device under Settings → Video and start the camera there. Other apps see it as a normal webcam.
 
 ## Desktop
 
