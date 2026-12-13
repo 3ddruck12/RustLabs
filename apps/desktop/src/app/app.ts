@@ -389,6 +389,7 @@ export class App {
   private chatSocket: WebSocket | null = null;
   private chatPoll: number | null = null;
   private chatMessageId = 0;
+  private chatSession = 0;
   protected readonly activeTheme = signal('');
   protected readonly showSceneForm = signal(false);
   protected readonly sceneDraft = signal('');
@@ -1703,14 +1704,16 @@ export class App {
     }
     writeSetting('rustlabs.chatChannel', channel);
     writeSetting('rustlabs.chatApiKey', this.chatApiKey());
+    const session = ++this.chatSession;
     if (this.chatProvider() === 'twitch') {
       this.connectTwitch(channel);
     } else {
-      void this.connectYouTube(channel, this.chatApiKey().trim());
+      void this.connectYouTube(channel, this.chatApiKey().trim(), session);
     }
   }
 
   protected disconnectChat(): void {
+    this.chatSession += 1;
     if (this.chatSocket) {
       const socket = this.chatSocket;
       this.chatSocket = null;
@@ -1777,13 +1780,20 @@ export class App {
     };
   }
 
-  private async connectYouTube(channel: string, key: string): Promise<void> {
+  private async connectYouTube(
+    channel: string,
+    key: string,
+    session: number,
+  ): Promise<void> {
     if (!key) {
       this.status.set('A YouTube API key is required for chat.');
       return;
     }
     try {
       const liveChatId = await this.resolveYouTubeChat(channel, key);
+      if (session !== this.chatSession) {
+        return;
+      }
       if (!liveChatId) {
         throw new Error('No active YouTube live chat was found.');
       }
@@ -1813,6 +1823,9 @@ export class App {
             authorDetails?: { displayName?: string };
           }>;
         };
+        if (session !== this.chatSession) {
+          return;
+        }
         pageToken = data.nextPageToken ?? pageToken;
         for (const item of data.items ?? []) {
           this.pushChat(
@@ -1823,6 +1836,9 @@ export class App {
         }
       };
       await poll();
+      if (session !== this.chatSession) {
+        return;
+      }
       this.chatPoll = window.setInterval(() => {
         void poll().catch((error: unknown) => {
           this.status.set(this.message(error));
@@ -1830,8 +1846,10 @@ export class App {
         });
       }, 5000);
     } catch (error) {
-      this.status.set(this.message(error));
-      this.chatConnected.set(false);
+      if (session === this.chatSession) {
+        this.status.set(this.message(error));
+        this.chatConnected.set(false);
+      }
     }
   }
 

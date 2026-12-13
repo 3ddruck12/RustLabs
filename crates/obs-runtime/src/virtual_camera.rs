@@ -175,6 +175,9 @@ mod linux {
                 }
                 return Err(error);
             }
+            if written == 0 {
+                return Err(std::io::Error::from(std::io::ErrorKind::WriteZero));
+            }
             data = &data[written as usize..];
         }
         Ok(())
