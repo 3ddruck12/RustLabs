@@ -59,6 +59,18 @@ impl ThemeState {
         self.theme.css_variables("timer")
     }
 
+    fn refresh(&mut self) {
+        let active = std::fs::read_to_string(active_theme_path())
+            .ok()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| self.active.clone());
+        if let Ok(theme) = self.store.resolve(&active) {
+            self.theme = theme;
+            self.active = active;
+        }
+    }
+
     fn apply(&mut self, name: &str) -> Result<Vec<(String, String)>, String> {
         let theme = self.store.resolve(name).map_err(|err| err.to_string())?;
         self.theme = theme;
@@ -74,11 +86,12 @@ fn active_theme_path() -> std::path::PathBuf {
 
 #[tauri::command]
 fn theme_variables(state: State<AppState>) -> Vec<(String, String)> {
-    state
+    let mut theme = state
         .theme
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .variables()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    theme.refresh();
+    theme.variables()
 }
 
 #[tauri::command]

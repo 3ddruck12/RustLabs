@@ -45,8 +45,14 @@ jobs:
           RUSTLABS_OBS_ROOT: ${{ github.workspace }}/obs-dist/32.1.0
         run: cargo check --workspace --all-targets
 
+      - name: Test the design kit and MCP server
+        run: cargo test -p rustlabs-design -p rustlabs-mcp
+
       - name: Clippy the runtime
         env:
           LIBOBS_PATH: ${{ github.workspace }}/obs-dist/32.1.0/lib/x86_64-linux-gnu
           RUSTLABS_OBS_ROOT: ${{ github.workspace }}/obs-dist/32.1.0
         run: cargo clippy -p obs-runtime --all-targets -- -D warnings
+
+      - name: Clippy the design kit and MCP server
+        run: cargo clippy -p rustlabs-design -p rustlabs-mcp --all-targets -- -D warnings

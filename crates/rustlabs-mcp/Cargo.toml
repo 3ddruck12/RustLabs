@@ -1,0 +1,20 @@
+[package]
+name = "rustlabs-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "MCP authoring server for RustLabs themes and widgets"
+
+[lib]
+name = "rustlabs_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rustlabs-mcp"
+path = "src/main.rs"
+
+[dependencies]
+rustlabs-design = { path = "../rustlabs-design" }
+serde.workspace = true
+serde_json.workspace = true

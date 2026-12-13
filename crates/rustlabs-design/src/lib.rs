@@ -341,4 +341,13 @@ mod tests {
         theme.schema = "other/2".into();
         assert!(matches!(theme.validate(), Err(ThemeError::Schema(_))));
     }
+
+    #[test]
+    fn bundled_example_theme_is_valid() {
+        let theme: Theme = serde_json::from_str(include_str!(
+            "../../../docs/schemas/examples/neon-mint.json"
+        ))
+        .unwrap();
+        assert!(theme.validate().is_ok());
+    }
 }
