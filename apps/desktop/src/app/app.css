@@ -1174,6 +1174,54 @@ footer {
   background: #0c1218;
 }
 
+.live-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: var(--rustlabs-timer-padding, 0 10px);
+  border: 1px solid rgba(132, 220, 61, 0.38);
+  border: 1px solid color-mix(in srgb, var(--rustlabs-color-accent, #84dc3d) 38%, transparent);
+  border-radius: var(--rustlabs-timer-radius, 999px);
+  background: var(--rustlabs-timer-background, rgba(132, 220, 61, 0.08));
+  color: var(--rustlabs-color-text, #e6edf3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-timer i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rustlabs-color-accent, #84dc3d);
+  box-shadow: 0 0 8px var(--rustlabs-color-accent, #84dc3d);
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+.live-timer.warn {
+  border-color: rgba(242, 184, 75, 0.45);
+  border-color: color-mix(in srgb, #f2b84b 45%, transparent);
+  color: #f2d08b;
+}
+
+.live-timer.warn i {
+  background: #f2b84b;
+  box-shadow: 0 0 8px #f2b84b;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
 .go {
   position: relative;
   gap: 10px;

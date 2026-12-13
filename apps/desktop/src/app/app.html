@@ -690,6 +690,12 @@
 
   <footer>
     <p class="promo">{{ 'Animated overlays and alerts for every stream' | t }}</p>
+    @if (streaming()) {
+      <span class="live-timer" [class.warn]="health().reconnecting">
+        <i aria-hidden="true"></i>
+        {{ 'LIVE' | t }} {{ liveTimer() }}
+      </span>
+    }
     <p class="hint">{{ streaming() ? healthLine() : '' }}</p>
     <div class="go">
       <button type="button" class="text-btn" (click)="testWidgets()">{{ 'Test widgets' | t }}</button>

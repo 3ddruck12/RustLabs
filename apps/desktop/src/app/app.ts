@@ -211,6 +211,7 @@ interface StudioHealth {
   reconnecting: boolean;
   droppedFrames: number;
   outputFrames: number;
+  uptimeSeconds: number;
   message: string | null;
 }
 
@@ -322,6 +323,7 @@ export class App {
     reconnecting: false,
     droppedFrames: 0,
     outputFrames: 0,
+    uptimeSeconds: 0,
     message: null,
   });
   protected readonly showSceneForm = signal(false);
@@ -549,6 +551,10 @@ export class App {
     invoke('redo')
       .then(() => this.afterEdit())
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected liveTimer(): string {
+    return formatDuration(this.health().uptimeSeconds);
   }
 
   protected healthLine(): string {
@@ -1591,4 +1597,14 @@ export class App {
   private message(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
   }
+}
+
+function formatDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  return `${hours.toString().padStart(2, '0')}:${minutes
+    .toString()
+    .padStart(2, '0')}:${rest.toString().padStart(2, '0')}`;
 }

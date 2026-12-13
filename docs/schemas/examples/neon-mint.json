@@ -1,0 +1,24 @@
+{
+  "schema": "rustlabs.theme/1",
+  "name": "Neon Mint",
+  "description": "Default dark streaming theme with a mint accent.",
+  "tokens": {
+    "color.text": "#e6edf3",
+    "color.muted": "#8b98a5",
+    "color.accent": "#84dc3d",
+    "color.background": "rgba(8, 12, 18, 0.78)",
+    "font.family": "Inter, sans-serif",
+    "radius.control": "10px"
+  },
+  "widgets": {
+    "timer": {
+      "layout": "pill",
+      "tokens": {
+        "prefix": "LIVE",
+        "radius": "999px",
+        "padding": "8px 14px",
+        "shadow": "0 8px 30px rgba(0, 0, 0, 0.35)"
+      }
+    }
+  }
+}

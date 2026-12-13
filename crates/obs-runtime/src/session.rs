@@ -126,6 +126,7 @@ pub(crate) struct Session {
     last_recording_path: Option<PathBuf>,
     recording: Option<ManagedSimpleOutput>,
     stream: Option<ObsOutputRef>,
+    stream_started_at: Option<std::time::SystemTime>,
     context: ObsContext,
     canvas_width: u32,
     canvas_height: u32,
@@ -222,6 +223,7 @@ impl Session {
             last_recording_path: None,
             recording: None,
             stream: None,
+            stream_started_at: None,
             context,
             canvas_width: config.width,
             canvas_height: config.height,
@@ -358,6 +360,7 @@ impl Session {
             .map_err(engine)?;
         output.start().map_err(engine)?;
         self.stream = Some(output);
+        self.stream_started_at = Some(std::time::SystemTime::now());
         tracing::info!(server = settings.server, "stream started");
         Ok(())
     }
@@ -366,6 +369,7 @@ impl Session {
         let Some(output) = self.stream.take() else {
             return Err(RuntimeError::message("There is no stream to stop."));
         };
+        self.stream_started_at = None;
         output.stop().map_err(engine)?;
         tracing::info!("stream stopped");
         Ok(())
@@ -931,11 +935,17 @@ impl Session {
     }
 
     pub(crate) fn studio_health(&self) -> StudioHealth {
+        let uptime_seconds = self
+            .stream_started_at
+            .and_then(|started| std::time::SystemTime::now().duration_since(started).ok())
+            .map(|elapsed| elapsed.as_secs())
+            .unwrap_or(0);
         let Some(output) = self.stream.as_ref() else {
             return StudioHealth {
                 reconnecting: false,
                 dropped_frames: 0,
                 output_frames: 0,
+                uptime_seconds: 0,
                 message: None,
             };
         };
@@ -944,6 +954,7 @@ impl Session {
                 reconnecting: status.reconnecting,
                 dropped_frames: status.dropped_network_frames.value().copied().unwrap_or(0),
                 output_frames: status.total_output_frames,
+                uptime_seconds,
                 message: status.last_error.as_deref().map(humanize),
             },
             Err(err) => {
@@ -952,6 +963,7 @@ impl Session {
                     reconnecting: false,
                     dropped_frames: 0,
                     output_frames: 0,
+                    uptime_seconds,
                     message: None,
                 }
             }

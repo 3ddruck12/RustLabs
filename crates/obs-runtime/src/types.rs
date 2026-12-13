@@ -148,6 +148,8 @@ pub struct StudioHealth {
     pub reconnecting: bool,
     pub dropped_frames: u64,
     pub output_frames: u64,
+    /// Seconds since the stream output went live. Zero while offline.
+    pub uptime_seconds: u64,
     pub message: Option<String>,
 }
 

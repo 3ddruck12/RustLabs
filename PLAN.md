@@ -26,11 +26,13 @@ Streamlabs Desktop is a GPL-3.0 app built on **Electron + OBS**. Its UI is sever
 - Local recording and a replay buffer
 - Browser sources, so existing Streamlabs/StreamElements alert and widget URLs just work
 - Import OBS scene collections (and Streamlabs scene collections where feasible)
+- A universal, versioned design-token/theme schema for timers, overlays, docks, and future widgets. Themes are declarative JSON/CSS variables and can be authored by people or AI agents through MCP.
 - Windows first, then Linux (X11/XWayland), then macOS. Linux uses the same OBS runtime and a native X11 preview.
 
 **Non-goals (v1.0)**
 - Writing our own video compositor or encoders (libobs does this)
 - A hosted alert/widget service (use existing providers' URLs)
+- A hosted design/theme service (themes are local files)
 - Video editing, clipping, or cloud features
 - Mobile apps
 
@@ -54,6 +56,8 @@ Streamlabs Desktop is a GPL-3.0 app built on **Electron + OBS**. Its UI is sever
 | App shell | **Tauri v2** | Rust backend, system webview frontend |
 | UI | **Angular** (standalone components, signals) + Tailwind | Matches existing projects |
 | State/IPC | Tauri commands + events, typed with `tauri-specta` | One source of truth for TS types |
+| Design/themes | `rustlabs-design` crate + versioned JSON/CSS-variable schema | Universal for timers, alerts, docks, overlays; no executable theme code |
+| AI authoring | `rustlabs-mcp` stdio server using MCP tools/resources/prompts | Agents design themes and widgets; the app stays the runtime |
 | Secrets | `keyring` crate (Windows Credential Manager / macOS Keychain) | Stream keys and OAuth tokens never go in plain JSON |
 | Config | JSON in the app data dir, versioned with migrations | Scene collections, settings |
 | Logging | `tracing` + rolling file appender | Plus an in-app log viewer |
@@ -74,6 +78,7 @@ Streamlabs Desktop is a GPL-3.0 app built on **Electron + OBS**. Its UI is sever
 │   ├─ outputs      ── stream targets, recording, replay buffer      │
 │   ├─ platforms    ── Twitch / YouTube / Kick OAuth + metadata      │
 │   ├─ collections  ── save/load/import (OBS, Streamlabs JSON)       │
+│   ├─ design       ── universal theme schema, tokens, widget styles │
 │   └─ preview      ── native OBS display bound to a child window    │
 └────────────────────────────────────────────────────────────────────┘
           │
@@ -103,10 +108,13 @@ Streamlabs Desktop is a GPL-3.0 app built on **Electron + OBS**. Its UI is sever
 /crates/
   obs-runtime/            thread + message loop around libobs-wrapper
   rustlabs-core/          domain model: scenes, sources, outputs, collections
+  rustlabs-design/        universal theme schema, token resolver, widget styles
+  rustlabs-mcp/           MCP stdio authoring server for themes and widgets
   rustlabs-platforms/     Twitch, YouTube, Kick clients
   rustlabs-import/        OBS + Streamlabs scene collection importers
 /obs-dist/                fetched OBS runtime (gitignored), script to download it
 /docs/                    ADRs, screenshots, perf results
+/docs/schemas/            versioned theme/widget JSON schemas
 PLAN.md
 ```
 
@@ -185,7 +193,19 @@ PLAN.md
 - [ ] Custom dock panels: any URL as a dock
 - [ ] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
 
-**Exit criteria:** a new user can go from install to live, with alerts and chat visible, in under 10 minutes without reading docs.
+**Design kit and agent authoring (cross-widget, not timer-specific)**
+- [x] `rustlabs-design` crate: versioned `rustlabs.theme/1` schema with design tokens and per-widget overrides
+- [ ] Theme loader, validation, inheritance (`extends`), and live reload from `~/.local/share/RustLabs/themes/`
+- [ ] Shared CSS-variable contract so the Angular UI and OBS browser-source overlays render the same theme
+- [x] First widget: uptime timer. The backend owns the clock; the UI renders it as a live pill
+- [ ] Countdown mode for Starting Soon / BRB, using the same backend clock
+- [ ] Stream overlay page (`timer.html` served locally) so a themed timer can be added as a browser source
+- [ ] `rustlabs-mcp` stdio server: tools `theme.list`, `theme.get`, `theme.create`, `theme.update`, `theme.preview`, `theme.apply`, `theme.export`; resources for the schema and sample themes; prompts for brand-to-theme generation
+- [ ] Theme authoring safety: declarative JSON/CSS variables only; optional HTML/CSS templates are sandboxed with an allowlist and no network access; MCP writes only validated themes
+- [ ] CI: schema validation, sample themes, MCP contract tests, and a screenshot of the timer in light/dark themes
+- [ ] Apply the same kit to alerts, custom docks, and future widgets instead of creating timer-only styling
+
+**Exit criteria:** a new user can go from install to live, with alerts and chat visible, in under 10 minutes without reading docs. The timer uses the universal theme schema, and an MCP client can create and preview a new theme without editing app code.
 
 ## Phase 6 — Import, polish, release
 
@@ -231,6 +251,8 @@ Each module is optional and disabled by default:
 - [ ] Final product name (working name: RustLabs; trademark/domain check still open)
 - [x] Bundle OBS inside the app, or detect and reuse an installed OBS? (Default: bundle.)
 - [ ] Does multi-canvas in OBS 32 cover dual output, or does it need a second `obs_view`?
+- [ ] MCP transport: stdio only, or also a local HTTP/SSE endpoint for browser-based agents?
+- [ ] Themes: JSON design tokens only, or also sandboxed HTML/CSS templates for richer widgets?
 - [ ] Monetization (optional): donations/sponsors only? Paid hosted widgets later? (The app stays GPL either way.)
 
 ## Decision log
@@ -272,3 +294,5 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 2026-12-12 — The Linux desktop defaults to the X11 (XWayland) backend so the native preview works: an override-redirect X11 popup with child windows for the selection border and handles. `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture but disables the preview. Linux game capture maps to XComposite/PipeWire window capture because there is no hook injection.
 
 2026-12-12 — Linux packages install the OBS runtime under `/usr/lib/rustlabs-obs` and the binary carries an rpath of `$ORIGIN/../lib/rustlabs-obs`. This keeps libobs, the plugins, the browser/CEF files, and `obs-ffmpeg-mux` together for both the `.deb` and the AppImage. GitHub Actions builds both on `ubuntu-24.04`.
+
+2026-12-13 — Design and AI authoring are one universal layer, not timer-only. `rustlabs-design` owns a versioned `rustlabs.theme/1` JSON schema with design tokens and per-widget overrides; the timer is only the first consumer. `rustlabs-mcp` is a separate stdio server that reads/writes validated theme files under `~/.local/share/RustLabs/themes/`; it never calls OBS directly. Themes may contain declarative JSON/CSS variables, but executable theme code is not allowed by default. This keeps themes reusable for timers, alerts, docks, and overlays and keeps the runtime independent of any particular AI client. See `docs/adr/0004-design-kit-mcp.md`.

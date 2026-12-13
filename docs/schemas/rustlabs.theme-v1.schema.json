@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rustlabs.dev/schemas/rustlabs.theme-v1.schema.json",
+  "title": "RustLabs Theme",
+  "description": "A universal, declarative design-token document for RustLabs widgets. Themes contain data, never executable code.",
+  "type": "object",
+  "required": ["schema", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "rustlabs.theme/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9 ._-]+$"
+    },
+    "description": {
+      "type": "string",
+      "default": ""
+    },
+    "extends": {
+      "type": ["string", "null"],
+      "description": "Optional parent theme name in the same store."
+    },
+    "tokens": {
+      "type": "object",
+      "description": "Design tokens shared by all widgets. Keys are dot-separated, e.g. color.accent. Values become CSS custom properties.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "widgets": {
+      "type": "object",
+      "description": "Per-widget overrides. Timer is the first consumer; alerts, docks and future widgets use the same structure.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "layout": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

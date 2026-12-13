@@ -172,6 +172,7 @@ const GERMAN: Record<string, string> = {
 
   // Dynamic status
   'Live output': 'Live-Ausgabe',
+  'LIVE': 'LIVE',
   'Recording': 'Aufnahme läuft',
   'The editor display is the stream output.': 'Die Editor-Anzeige ist die Stream-Ausgabe.',
   'Reconnecting': 'Verbinde neu',
