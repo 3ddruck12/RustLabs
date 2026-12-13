@@ -7,7 +7,6 @@ mod preview;
 mod overlay;
 mod timer;
 
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,7 +15,7 @@ use preview::{CssRect, Placement, PreviewPopup};
 use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
 use specta_typescript::Typescript;
 use tauri::{AppHandle, Manager, State, WindowEvent};
-use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_specta::{collect_commands, Builder as SpectaBuilder};
 use timer::TimerHub;
 
@@ -736,6 +735,10 @@ enum ShortcutAction {
 }
 
 fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri_plugin_global_shortcut::Builder::new().build()
+}
+
+fn install_shortcuts(app: &AppHandle) {
     let defaults = [
         ("CommandOrControl+Alt+1", ShortcutAction::Scene(0)),
         ("CommandOrControl+Alt+2", ShortcutAction::Scene(1)),
@@ -750,32 +753,28 @@ fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         ("CommandOrControl+Alt+R", ShortcutAction::ToggleRecording),
         ("CommandOrControl+Alt+S", ShortcutAction::ToggleStream),
     ];
-    let mut actions = HashMap::new();
-    let mut shortcuts = Vec::new();
     for (text, action) in defaults {
-        match text.parse::<Shortcut>() {
-            Ok(shortcut) => {
-                actions.insert(shortcut.id(), action);
-                shortcuts.push(shortcut);
+        let shortcut = match text.parse::<Shortcut>() {
+            Ok(shortcut) => shortcut,
+            Err(err) => {
+                tracing::warn!(%err, shortcut = text, "invalid default shortcut");
+                continue;
             }
-            Err(err) => tracing::warn!(%err, shortcut = text, "invalid default shortcut"),
+        };
+        let result = app
+            .global_shortcut()
+            .on_shortcut(shortcut, move |app, _shortcut, event| {
+                if event.state != ShortcutState::Pressed {
+                    return;
+                }
+                if let Err(err) = apply_shortcut(app, action) {
+                    tracing::warn!(%err, "global shortcut failed");
+                }
+            });
+        if let Err(err) = result {
+            tracing::warn!(%err, shortcut = text, "could not register global shortcut");
         }
     }
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_shortcuts(shortcuts)
-        .expect("the default shortcuts are valid")
-        .with_handler(move |app, shortcut, event| {
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            let Some(action) = actions.get(&shortcut.id()).copied() else {
-                return;
-            };
-            if let Err(err) = apply_shortcut(app, action) {
-                tracing::warn!(%err, "global shortcut failed");
-            }
-        })
-        .build()
 }
 
 fn apply_shortcut(app: &AppHandle, action: ShortcutAction) -> Result<(), String> {
@@ -1097,6 +1096,7 @@ pub fn run() {
                     bitrate: 6000,
                 }),
             });
+            install_shortcuts(app.handle());
 
             let handle = app.handle().clone();
             window.on_window_event(move |event| {
