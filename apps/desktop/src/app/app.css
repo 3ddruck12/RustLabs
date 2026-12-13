@@ -2081,3 +2081,25 @@ button:disabled { opacity: 0.4; }
   margin-right: 6px;
   font-weight: 700;
 }
+
+.crash-card {
+  width: min(720px, calc(100% - 48px));
+  padding: 16px;
+  border: 1px solid rgba(242, 184, 75, 0.35);
+  border-radius: 12px;
+  background: #102430;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.crash-text {
+  max-height: 46vh;
+  margin: 12px 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #081018;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}

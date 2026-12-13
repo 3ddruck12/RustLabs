@@ -13,6 +13,51 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  windows-check:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUSTLABS_OBS_ROOT: ${{ github.workspace }}/obs-dist/32.1.0
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+
+      - name: Fetch the OBS 32.1.0 runtime
+        shell: pwsh
+        run: ./scripts/fetch-obs.ps1 -WithBrowser
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build the Angular app
+        working-directory: apps/desktop
+        run: npm run build
+
+      - name: Check the workspace
+        run: cargo check --workspace --all-targets
+
+      - name: Test the design kit and MCP server
+        run: cargo test -p rustlabs-design -p rustlabs-mcp
+
+      - name: Clippy the runtime
+        run: cargo clippy -p obs-runtime --all-targets -- -D warnings
+
   linux-check:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -35,6 +80,21 @@ jobs:
 
       - name: Fetch the OBS 32.1.0 runtime
         run: ./scripts/fetch-obs.sh --linux
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build the Angular app
+        working-directory: apps/desktop
+        run: npm run build
 
       - name: Format
         run: cargo fmt --all -- --check

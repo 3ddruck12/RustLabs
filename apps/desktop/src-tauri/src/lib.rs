@@ -680,8 +680,66 @@ fn install_appimage_desktop_entry(_app: &tauri::App) {
     }
 }
 
+fn crash_path() -> std::path::PathBuf {
+    obs_runtime::data_dir()
+        .join("crashes")
+        .join("last-crash.txt")
+}
+
+fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let elapsed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        let report = format!(
+            "RustLabs crash report\n\
+             Version: {}\n\
+             Time (unix): {elapsed}\n\
+             OS: {} ({})\n\n\
+             {info}\n\n\
+             Backtrace:\n{}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            std::backtrace::Backtrace::force_capture()
+        );
+        let path = crash_path();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&path, report);
+        previous(info);
+    }));
+}
+
+#[tauri::command]
+fn crash_report() -> Option<String> {
+    std::fs::read_to_string(crash_path()).ok()
+}
+
+#[tauri::command]
+fn dismiss_crash_report() {
+    let _ = std::fs::remove_file(crash_path());
+}
+
+#[tauri::command]
+fn restart_app() -> Result<(), String> {
+    let executable = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::current_exe().ok())
+        .ok_or_else(|| "Could not locate the RustLabs executable.".to_string())?;
+    std::process::Command::new(executable)
+        .args(std::env::args_os().skip(1))
+        .spawn()
+        .map_err(|err| format!("Could not restart RustLabs: {err}"))?;
+    std::process::exit(0);
+}
+
 pub fn run() {
     configure_linux_backend();
+    install_panic_hook();
     init_logging();
 
     tauri::Builder::default()
@@ -690,6 +748,9 @@ pub fn run() {
             themes_list,
             theme_active,
             theme_apply,
+            crash_report,
+            dismiss_crash_report,
+            restart_app,
             timer_snapshot,
             timer_start,
             timer_stop,

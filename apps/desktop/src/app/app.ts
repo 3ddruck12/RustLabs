@@ -377,6 +377,7 @@ export class App {
   protected readonly timerOverlayUrl = signal('');
   protected readonly themes = signal<ThemeSummary[]>([]);
   protected readonly streamSummary = signal<StreamSummary | null>(null);
+  protected readonly crashReport = signal('');
   protected readonly chatProvider = signal<'twitch' | 'youtube'>('twitch');
   protected readonly chatChannel = signal(readSetting('rustlabs.chatChannel'));
   protected readonly chatApiKey = signal(readSetting('rustlabs.chatApiKey'));
@@ -535,6 +536,7 @@ export class App {
     this.applyTheme();
     this.loadThemes();
     this.loadVirtualCamera();
+    this.loadCrashReport();
     this.pollTimer();
     this.loadOverlayUrl();
     window.setInterval(() => this.applyTheme(), 2000);
@@ -1651,6 +1653,26 @@ export class App {
         return this.refresh();
       })
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private loadCrashReport(): void {
+    invoke<string | null>('crash_report')
+      .then((report) => {
+        if (report) {
+          this.crashReport.set(report);
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  protected dismissCrashReport(): void {
+    invoke('dismiss_crash_report')
+      .then(() => this.crashReport.set(''))
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected restartApp(): void {
+    invoke('restart_app').catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   private loadVirtualCamera(): void {

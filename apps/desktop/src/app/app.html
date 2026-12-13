@@ -856,6 +856,22 @@
   </div>
 }
 
+@if (crashReport()) {
+  <div class="modal">
+    <div class="crash-card">
+      <div class="pane-head">
+        <h2>{{ 'RustLabs crashed last time' | t }}</h2>
+      </div>
+      <p class="hint">{{ 'A crash report was saved. Restart the app or dismiss the report.' | t }}</p>
+      <pre class="crash-text">{{ crashReport() }}</pre>
+      <div class="timer-actions">
+        <button type="button" class="text-btn" (click)="restartApp()">{{ 'Restart RustLabs' | t }}</button>
+        <button type="button" class="text-btn" (click)="dismissCrashReport()">{{ 'Dismiss' | t }}</button>
+      </div>
+    </div>
+  </div>
+}
+
 @if (picker()) {
   <div class="modal" (click)="closePicker()">
     <div class="sheet" (click)="$event.stopPropagation()">
