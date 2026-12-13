@@ -690,7 +690,12 @@
 
   <footer>
     <p class="promo">{{ 'Animated overlays and alerts for every stream' | t }}</p>
-    @if (streaming()) {
+    @if (countdown().mode === 'countdown') {
+      <span class="live-timer countdown" [class.warn]="!countdown().running">
+        <i aria-hidden="true"></i>
+        {{ 'Starting in' | t }} {{ countdownTimer() }}
+      </span>
+    } @else if (streaming()) {
       <span class="live-timer" [class.warn]="health().reconnecting">
         <i aria-hidden="true"></i>
         {{ 'LIVE' | t }} {{ liveTimer() }}
@@ -737,6 +742,18 @@
             </select>
           </label>
           <label class="check"><input type="checkbox" [checked]="confirmLive()" (change)="confirmLive.set(boolValue($event))" /> {{ 'Confirm before going live' | t }}</label>
+          <label>{{ 'Countdown minutes' | t }} <input type="number" min="1" max="240" [value]="countdownMinutes()" (input)="countdownMinutes.set(numberValue($event))" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="startCountdown()">{{ 'Start countdown' | t }}</button>
+            <button type="button" class="text-btn" (click)="stopCountdown()">{{ 'Stop countdown' | t }}</button>
+          </div>
+          @if (timerOverlayUrl()) {
+            <label>{{ 'Timer overlay URL' | t }} <input readonly [value]="timerOverlayUrl()" /></label>
+            <div class="timer-actions">
+              <button type="button" class="text-btn" (click)="copyTimerOverlayUrl()">{{ 'Copy' | t }}</button>
+              <button type="button" class="text-btn" (click)="addTimerOverlay()">{{ 'Add timer overlay' | t }}</button>
+            </div>
+          }
         } @else if (settingsSection() === 'Stream') {
           <label>{{ 'Server' | t }} <input [value]="server()" (input)="server.set($any($event.target).value)" spellcheck="false" /></label>
           <label>{{ 'Stream key' | t }} <input type="password" [value]="streamKey()" (input)="streamKey.set($any($event.target).value)" /></label>

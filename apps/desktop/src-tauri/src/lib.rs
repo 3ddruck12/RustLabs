@@ -4,19 +4,25 @@ mod preview;
 #[path = "preview_linux.rs"]
 mod preview;
 
-use std::sync::Mutex;
+mod overlay;
+mod timer;
+
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use obs_runtime::{ObsRuntime, RuntimeConfig, SourceTransform, StreamSettings};
 use preview::{CssRect, Placement, PreviewPopup};
 use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
 use tauri::{AppHandle, Manager, State, WindowEvent};
+use timer::TimerHub;
 
 struct AppState {
     runtime: ObsRuntime,
     owner: isize,
     preview: Mutex<PreviewPopup>,
     theme: Mutex<ThemeState>,
+    timer: Arc<Mutex<TimerHub>>,
+    overlay_url: String,
 }
 
 struct ThemeState {
@@ -93,6 +99,38 @@ fn theme_apply(state: State<AppState>, name: String) -> Result<Vec<(String, Stri
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .apply(&name)
+}
+
+#[tauri::command]
+fn timer_snapshot(state: State<AppState>) -> timer::TimerSnapshot {
+    state
+        .timer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .snapshot()
+}
+
+#[tauri::command]
+fn timer_start(state: State<AppState>, seconds: u64) -> timer::TimerSnapshot {
+    state
+        .timer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .start(seconds)
+}
+
+#[tauri::command]
+fn timer_stop(state: State<AppState>) -> timer::TimerSnapshot {
+    state
+        .timer
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .stop()
+}
+
+#[tauri::command]
+fn overlay_timer_url(state: State<AppState>) -> String {
+    state.overlay_url.clone()
 }
 
 #[tauri::command]
@@ -562,6 +600,10 @@ pub fn run() {
             theme_variables,
             themes_list,
             theme_apply,
+            timer_snapshot,
+            timer_start,
+            timer_stop,
+            overlay_timer_url,
             set_preview_bounds,
             set_overlay_url,
             studio_snapshot,
@@ -623,11 +665,26 @@ pub fn run() {
             install_appimage_desktop_entry(app);
             popup.watch_frame(runtime.preview_frame());
             popup.on_pointer(runtime.pointer_bridge());
+            let timer = Arc::new(Mutex::new(TimerHub::new()));
+            let overlay_url = match overlay::start(
+                timer
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .clone(),
+            ) {
+                Ok(server) => server.url,
+                Err(err) => {
+                    tracing::warn!(%err, "timer overlay server did not start");
+                    String::new()
+                }
+            };
             app.manage(AppState {
                 runtime,
                 owner,
                 preview: Mutex::new(popup),
                 theme: Mutex::new(ThemeState::load()),
+                timer,
+                overlay_url,
             });
 
             let handle = app.handle().clone();

@@ -196,10 +196,10 @@ PLAN.md
 **Design kit and agent authoring (cross-widget, not timer-specific)**
 - [x] `rustlabs-design` crate: versioned `rustlabs.theme/1` schema with design tokens and per-widget overrides
 - [x] Theme loader, validation, inheritance (`extends`), and live reload from `~/.local/share/RustLabs/themes/`
-- [ ] Shared CSS-variable contract so the Angular UI and OBS browser-source overlays render the same theme
+- [x] Shared CSS-variable contract so the Angular UI and OBS browser-source overlays render the same theme
 - [x] First widget: uptime timer. The backend owns the clock; the UI renders it as a live pill
-- [ ] Countdown mode for Starting Soon / BRB, using the same backend clock
-- [ ] Stream overlay page (`timer.html` served locally) so a themed timer can be added as a browser source
+- [x] Countdown mode for Starting Soon / BRB, using the same backend clock
+- [x] Stream overlay page (`timer.html` served locally) so a themed timer can be added as a browser source
 - [ ] `rustlabs-mcp` stdio server: tools `theme.list`, `theme.get`, `theme.create`, `theme.update`, `theme.preview`, `theme.apply`, `theme.export`; resources for the schema and sample themes; prompts for brand-to-theme generation
 - [ ] Theme authoring safety: declarative JSON/CSS variables only; optional HTML/CSS templates are sandboxed with an allowlist and no network access; MCP writes only validated themes
 - [ ] CI: schema validation, sample themes, MCP contract tests, and a screenshot of the timer in light/dark themes
@@ -296,3 +296,5 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 2026-12-12 — Linux packages install the OBS runtime under `/usr/lib/rustlabs-obs` and the binary carries an rpath of `$ORIGIN/../lib/rustlabs-obs`. This keeps libobs, the plugins, the browser/CEF files, and `obs-ffmpeg-mux` together for both the `.deb` and the AppImage. GitHub Actions builds both on `ubuntu-24.04`.
 
 2026-12-13 — Design and AI authoring are one universal layer, not timer-only. `rustlabs-design` owns a versioned `rustlabs.theme/1` JSON schema with design tokens and per-widget overrides; the timer is only the first consumer. `rustlabs-mcp` is a separate stdio server that reads/writes validated theme files under `~/.local/share/RustLabs/themes/`; it never calls OBS directly. Themes may contain declarative JSON/CSS variables, but executable theme code is not allowed by default. This keeps themes reusable for timers, alerts, docks, and overlays and keeps the runtime independent of any particular AI client. See `docs/adr/0004-design-kit-mcp.md`.
+
+2026-12-13 — The widget overlay server binds only to `127.0.0.1` on an ephemeral port and serves `timer.html`, `/api/timer`, and `/api/theme`. It uses `tiny_http` and the standard library, so Windows and Linux share the same implementation. The app exposes the overlay URL in Settings so it can be copied or added as a browser source. The countdown clock is monotonic (`Instant`), and uptime remains owned by the OBS runtime.

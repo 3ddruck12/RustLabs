@@ -215,6 +215,14 @@ interface StudioHealth {
   message: string | null;
 }
 
+interface TimerSnapshot {
+  mode: 'off' | 'countdown';
+  running: boolean;
+  remainingSeconds: number;
+  durationSeconds: number;
+  label: string;
+}
+
 interface FieldOption {
   label: string;
   value: string;
@@ -326,6 +334,15 @@ export class App {
     uptimeSeconds: 0,
     message: null,
   });
+  protected readonly countdown = signal<TimerSnapshot>({
+    mode: 'off',
+    running: false,
+    remainingSeconds: 0,
+    durationSeconds: 0,
+    label: 'Starting soon',
+  });
+  protected readonly countdownMinutes = signal(5);
+  protected readonly timerOverlayUrl = signal('');
   protected readonly showSceneForm = signal(false);
   protected readonly sceneDraft = signal('');
   protected readonly picker = signal(false);
@@ -468,7 +485,10 @@ export class App {
   constructor() {
     this.persistLayouts();
     this.applyTheme();
+    this.pollTimer();
+    this.loadOverlayUrl();
     window.setInterval(() => this.applyTheme(), 2000);
+    window.setInterval(() => this.pollTimer(), 1000);
     afterNextRender(() => {
       const element = this.preview().nativeElement;
       // Bounds calls finish on the UI thread in arrival order only if one is
@@ -557,6 +577,43 @@ export class App {
 
   protected liveTimer(): string {
     return formatDuration(this.health().uptimeSeconds);
+  }
+
+  protected countdownTimer(): string {
+    return formatDuration(this.countdown().remainingSeconds);
+  }
+
+  protected startCountdown(): void {
+    invoke<TimerSnapshot>('timer_start', { seconds: this.countdownMinutes() * 60 })
+      .then((timer) => this.countdown.set(timer))
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected stopCountdown(): void {
+    invoke<TimerSnapshot>('timer_stop')
+      .then((timer) => this.countdown.set(timer))
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected copyTimerOverlayUrl(): void {
+    const url = this.timerOverlayUrl();
+    if (!url) {
+      return;
+    }
+    navigator.clipboard
+      .writeText(url)
+      .then(() => this.status.set(this.i18n.t('Timer overlay URL copied')))
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected addTimerOverlay(): void {
+    const url = this.timerOverlayUrl();
+    if (!url) {
+      return;
+    }
+    invoke('add_source', { kind: 'browser', name: 'Stream Timer', detail: url })
+      .then(() => this.refresh())
+      .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   protected healthLine(): string {
@@ -1456,6 +1513,18 @@ export class App {
     call
       .then(() => this.refresh())
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private pollTimer(): void {
+    invoke<TimerSnapshot>('timer_snapshot')
+      .then((timer) => this.countdown.set(timer))
+      .catch(() => undefined);
+  }
+
+  private loadOverlayUrl(): void {
+    invoke<string>('overlay_timer_url')
+      .then((url) => this.timerOverlayUrl.set(url))
+      .catch(() => undefined);
   }
 
   private applyTheme(): void {

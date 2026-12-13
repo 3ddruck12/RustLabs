@@ -38,7 +38,8 @@ pub struct WidgetTheme {
     pub tokens: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ThemeSummary {
     pub name: String,
     pub description: String,
@@ -96,16 +97,52 @@ impl Theme {
 
     /// Flatten base and widget tokens into CSS custom properties.
     ///
-    /// `color.accent` becomes `--rustlabs-color-accent`.
+    /// Base `color.accent` becomes `--rustlabs-color-accent`; widget
+    /// `timer.radius` becomes `--rustlabs-timer-radius`.
     pub fn css_variables(&self, widget: &str) -> Vec<(String, String)> {
-        let mut tokens = self.tokens.clone();
-        if let Some(widget) = self.widgets.get(widget) {
-            tokens.extend(widget.tokens.clone());
+        let mut variables: Vec<(String, String)> = self
+            .tokens
+            .iter()
+            .map(|(key, value)| (css_variable(key), value.clone()))
+            .collect();
+        if let Some(style) = self.widgets.get(widget) {
+            variables.extend(
+                style
+                    .tokens
+                    .iter()
+                    .map(|(key, value)| (css_variable(&format!("{widget}.{key}")), value.clone())),
+            );
         }
-        tokens
-            .into_iter()
-            .map(|(key, value)| (css_variable(&key), value))
-            .collect()
+        variables
+    }
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        let mut theme = Theme::new("Neon Mint");
+        theme.description = "Default RustLabs streaming theme.".into();
+        for (key, value) in [
+            ("color.text", "#e6edf3"),
+            ("color.muted", "#8b98a5"),
+            ("color.accent", "#84dc3d"),
+            ("color.background", "rgba(8, 12, 18, 0.78)"),
+            ("font.family", "Inter, sans-serif"),
+        ] {
+            theme.tokens.insert(key.into(), value.into());
+        }
+        theme.widgets.insert(
+            "timer".into(),
+            WidgetTheme {
+                layout: Some("pill".into()),
+                tokens: BTreeMap::from([
+                    ("prefix".into(), "LIVE".into()),
+                    ("radius".into(), "999px".into()),
+                    ("padding".into(), "8px 14px".into()),
+                    ("shadow".into(), "0 8px 30px rgba(0, 0, 0, 0.35)".into()),
+                ]),
+            },
+        );
+        theme
     }
 }
 
@@ -277,7 +314,7 @@ mod tests {
         let loaded = store.load("Neon Mint").unwrap();
         assert_eq!(loaded, theme);
         let variables = loaded.css_variables("timer");
-        assert!(variables.contains(&("--rustlabs-radius".into(), "999px".into())));
+        assert!(variables.contains(&("--rustlabs-timer-radius".into(), "999px".into())));
         assert!(variables.contains(&("--rustlabs-color-accent".into(), "#84dc3d".into())));
     }
 
