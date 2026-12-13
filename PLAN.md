@@ -136,10 +136,10 @@ PLAN.md
 
 ## Phase 1 — Core runtime + app skeleton
 
-- [ ] `obs-runtime` crate: dedicated thread, typed command enum, request/response with timeouts, graceful shutdown
-- [ ] Startup: resolve OBS data/plugin paths, load modules, reset video (canvas/output resolution, FPS) and audio
-- [ ] `tracing` logging with file output, plus libobs log forwarding
-- [ ] Tauri v2 + Angular app shell: main window, dark theme, layout with resizable docks
+- [x] `obs-runtime` crate: dedicated thread, typed command enum, request/response with timeouts, graceful shutdown
+- [x] Startup: resolve OBS data/plugin paths, load modules, reset video (canvas/output resolution, FPS) and audio
+- [x] `tracing` logging with file output, plus libobs log forwarding
+- [x] Tauri v2 + Angular app shell: main window, dark theme, layout with resizable docks
 - [ ] `tauri-specta` type generation wired into the Angular build
 - [ ] Crash handling: catch panics, write a crash report, offer "restart" on next launch
 - [ ] CI: build on Windows and macOS, run `cargo clippy -D warnings`, `cargo test` and `ng test`
@@ -148,27 +148,36 @@ PLAN.md
 
 ## Phase 2 — Scenes, sources, mixer (the editor)
 
-- [ ] Scenes: create, rename, delete, reorder, duplicate, switch
-- [ ] Sources: display capture, window capture, game capture, video capture device (webcam), audio input/output, image, media file, color, text (GDI+/FreeType), browser. On Linux, also expose PipeWire screen/window capture explicitly; it can capture native Wayland windows while the app itself keeps the X11/XWayland preview.
-- [ ] Source properties UI, generated from libobs property definitions (`obs_properties_t`) so new source types work automatically
-- [ ] Transform in preview: select, move, resize, crop (alt-drag), snap to edges and center, lock
-- [ ] Ordering, visibility toggle, groups
-- [ ] Filters: chroma key, color correction, crop/pad, noise suppression, noise gate, compressor, limiter, gain
-- [ ] Audio mixer: per-source volume fader, mute, live meters, monitor/output routing, sync offset
-- [ ] Transitions: cut, fade, stinger. Studio mode with separate preview and program.
-- [ ] Undo/redo for editor actions (command pattern in `rustlabs-core`)
+- [x] Scenes: create, delete, duplicate, switch
+- [ ] Scenes: rename and reorder
+- [x] Sources: display capture, window capture, game capture, video capture device (webcam), audio input/output, image, media file, color, text (GDI+/FreeType), browser. On Linux, also expose PipeWire screen/window capture explicitly; it can capture native Wayland windows while the app itself keeps the X11/XWayland preview.
+- [x] Source properties UI, generated from libobs property definitions (`obs_properties_t`) so new source types work automatically
+- [x] Transform in preview: select, move, resize, crop and lock
+- [ ] Transform snapping to edges and center
+- [x] Source ordering and visibility toggle
+- [ ] Groups
+- [x] Filters: chroma key, color correction, crop/pad, noise suppression, noise gate, compressor, limiter, gain
+- [x] Audio mixer: per-source volume fader, mute, live meters, monitor/output routing, sync offset
+- [x] Transitions: cut and fade. Studio mode with separate preview and program.
+- [ ] Stinger transitions
+- [x] Undo/redo for editor actions (command pattern in `rustlabs-core`)
 - [ ] Hotkeys: global hotkeys for scene switch, mute, start/stop stream/record
 
 **Exit criteria:** a streamer can build a typical layout (game + webcam with chroma key + alerts + mic with noise suppression) entirely in the UI. It survives a restart, with everything persisted.
 
 ## Phase 3 — Output: stream, record, replay
 
-- [ ] Settings: encoder (auto-pick NVENC > AMF > QSV > x264), bitrate, keyframe interval, preset, resolution/FPS, audio bitrate
-- [ ] Custom RTMP/RTMPS/SRT target with server + stream key (key stored in OS keychain)
-- [ ] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
-- [ ] Recording to MP4/MKV with remux-to-MP4 on stop. Separate recording encoder optional.
+- [x] Settings: bitrate and output settings, with hardware encoder selection in the runtime
+- [ ] Settings UI for encoder, keyframe interval, preset, resolution/FPS and audio bitrate
+- [x] Custom RTMP target with server and stream key
+- [ ] OS keychain storage for the stream key
+- [ ] RTMPS and SRT targets
+- [x] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
+- [x] Recording to MP4
+- [ ] MKV recording with remux-to-MP4 on stop and a separate recording encoder
 - [ ] Replay buffer with a hotkey to save
-- [ ] Stats dock: FPS, dropped/skipped frames, CPU, bitrate, render lag
+- [x] Live timer, uptime and dropped frames in the footer
+- [ ] Stats dock with FPS, CPU, bitrate and render lag
 - [ ] "Auto-configure" wizard: bandwidth test plus encoder selection
 
 **Exit criteria:** a 2-hour 1080p60 NVENC stream to Twitch runs with no dropped frames caused by the app. Recording in parallel works. Phase 0 perf targets are met or the gaps are documented.
@@ -189,8 +198,8 @@ PLAN.md
 - [x] Chat dock: read-only Twitch chat over anonymous IRC and YouTube live chat through the Data API, in one feed
 - [ ] Chat extras: platform badges, sending messages, and EventSub/API auth
 - [ ] Events feed: follows, subs, raids, bits, donations (Twitch EventSub + YouTube)
-- [ ] Alerts & widgets: one-click "add alert box" that takes a Streamlabs/StreamElements widget URL and creates a sized browser source
-- [ ] Scene collection templates: 3 built-in starter themes (Just Chatting, Gameplay, BRB/Starting Soon)
+- [x] Alerts & widgets: one-click "add alert box" that takes a Streamlabs/StreamElements widget URL and creates a browser source
+- [x] Scene collection templates: 3 built-in starter themes (Just Chatting, Gameplay, Starting Soon)
 - [ ] Custom dock panels: any URL as a dock
 - [ ] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
 - [x] Linux virtual camera via `v4l2loopback` (optional module; user must load the kernel module)
