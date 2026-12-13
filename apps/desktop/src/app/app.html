@@ -795,6 +795,27 @@
   </div>
 }
 
+@if (streamSummary(); as summary) {
+  <div class="modal" (click)="streamSummary.set(null)">
+    <div class="summary-card" (click)="$event.stopPropagation()">
+      <div class="pane-head">
+        <h2>{{ 'Stream summary' | t }}</h2>
+        <button type="button" class="icon-btn" (click)="streamSummary.set(null)" [attr.aria-label]="'Close' | t">
+          <svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z" /></svg>
+        </button>
+      </div>
+      <dl class="summary-grid">
+        <dt>{{ 'Duration' | t }}</dt><dd>{{ summaryDuration() }}</dd>
+        <dt>{{ 'Dropped frames' | t }}</dt><dd>{{ summary.droppedFrames }}</dd>
+        <dt>{{ 'Output frames' | t }}</dt><dd>{{ summary.outputFrames }}</dd>
+        @if (summary.recordingPath) {
+          <dt>{{ 'Recording' | t }}</dt><dd>{{ summary.recordingPath }}</dd>
+        }
+      </dl>
+    </div>
+  </div>
+}
+
 @if (picker()) {
   <div class="modal" (click)="closePicker()">
     <div class="sheet" (click)="$event.stopPropagation()">

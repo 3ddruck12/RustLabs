@@ -215,6 +215,13 @@ interface StudioHealth {
   message: string | null;
 }
 
+interface StreamSummary {
+  durationSeconds: number;
+  droppedFrames: number;
+  outputFrames: number;
+  recordingPath: string | null;
+}
+
 interface ThemeSummary {
   name: string;
   description: string;
@@ -357,6 +364,7 @@ export class App {
   protected readonly musicPath = signal('');
   protected readonly timerOverlayUrl = signal('');
   protected readonly themes = signal<ThemeSummary[]>([]);
+  protected readonly streamSummary = signal<StreamSummary | null>(null);
   protected readonly activeTheme = signal('');
   protected readonly showSceneForm = signal(false);
   protected readonly sceneDraft = signal('');
@@ -606,6 +614,10 @@ export class App {
         this.status.set(`Theme: ${name}`);
       })
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected summaryDuration(): string {
+    return formatDuration(this.streamSummary()?.durationSeconds ?? 0);
   }
 
   protected countdownTimer(): string {
@@ -1215,6 +1227,15 @@ export class App {
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
+  private switchSceneFade(name: string): void {
+    invoke('switch_scene_fade', { name, durationMs: 600 })
+      .then(() => {
+        this.note(`Faded to ${name}`);
+        return this.refresh();
+      })
+      .catch(() => this.switchScene(name));
+  }
+
   protected duplicateScene(name = this.sceneName()): void {
     invoke('duplicate_scene', { name })
       .then(() => this.refresh())
@@ -1580,8 +1601,17 @@ export class App {
           bitrate: this.bitrate(),
         });
     call
-      .then(() => this.refresh())
+      .then(() => {
+        this.refresh();
+        this.loadStreamSummary();
+      })
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private loadStreamSummary(): void {
+    invoke<StreamSummary | null>('stream_summary')
+      .then((summary) => this.streamSummary.set(summary))
+      .catch(() => undefined);
   }
 
   private loadThemes(): void {
@@ -1606,7 +1636,7 @@ export class App {
         ) {
           const target = this.countdownTarget();
           if (target) {
-            this.switchScene(target);
+            this.switchSceneFade(target);
             this.note(`Countdown finished; switched to ${target}`);
           }
         }

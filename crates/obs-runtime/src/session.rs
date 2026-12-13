@@ -42,8 +42,8 @@ use crate::platform;
 use crate::types::{
     AppliedFilter, AudioChannel, AudioLevel, CapabilitiesSnapshot, EncoderInfo, FieldOption,
     FilterChoice, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig, SourceField,
-    SourceInspector, SourceTransform, StreamSettings, StudioHealth, StudioSnapshot, StudioSource,
-    VideoEncoderChoice,
+    SourceInspector, SourceTransform, StreamSettings, StreamSummary, StudioHealth, StudioSnapshot,
+    StudioSource, VideoEncoderChoice,
 };
 
 #[derive(Clone)]
@@ -127,6 +127,8 @@ pub(crate) struct Session {
     recording: Option<ManagedSimpleOutput>,
     stream: Option<ObsOutputRef>,
     stream_started_at: Option<std::time::SystemTime>,
+    last_stream_summary: Option<StreamSummary>,
+    fade_transition: Option<ObsSourceRef>,
     context: ObsContext,
     canvas_width: u32,
     canvas_height: u32,
@@ -224,6 +226,8 @@ impl Session {
             recording: None,
             stream: None,
             stream_started_at: None,
+            last_stream_summary: None,
+            fade_transition: None,
             context,
             canvas_width: config.width,
             canvas_height: config.height,
@@ -361,6 +365,7 @@ impl Session {
         output.start().map_err(engine)?;
         self.stream = Some(output);
         self.stream_started_at = Some(std::time::SystemTime::now());
+        self.last_stream_summary = None;
         tracing::info!(server = settings.server, "stream started");
         Ok(())
     }
@@ -369,10 +374,33 @@ impl Session {
         let Some(output) = self.stream.take() else {
             return Err(RuntimeError::message("There is no stream to stop."));
         };
-        self.stream_started_at = None;
+        let started = self.stream_started_at.take();
+        let status = output.status_snapshot().ok();
+        self.last_stream_summary = Some(StreamSummary {
+            duration_seconds: started
+                .and_then(|started| std::time::SystemTime::now().duration_since(started).ok())
+                .map(|elapsed| elapsed.as_secs())
+                .unwrap_or(0),
+            dropped_frames: status
+                .as_ref()
+                .and_then(|status| status.dropped_network_frames.value().copied())
+                .unwrap_or(0),
+            output_frames: status
+                .as_ref()
+                .map(|status| status.total_output_frames)
+                .unwrap_or(0),
+            recording_path: self
+                .last_recording_path
+                .as_ref()
+                .map(|path| path.display().to_string()),
+        });
         output.stop().map_err(engine)?;
         tracing::info!("stream stopped");
         Ok(())
+    }
+
+    pub(crate) fn stream_summary(&self) -> Option<StreamSummary> {
+        self.last_stream_summary.clone()
     }
 
     /// Binds the display-capture scene to a native window and keeps that preview sized in physical pixels.
@@ -719,6 +747,92 @@ impl Session {
         }
         self.display_scene = Some(scene);
         self.current = index;
+        self.remember();
+        Ok(())
+    }
+
+    /// Fade from the current program scene to another scene.
+    ///
+    /// The transition source stays attached to output channel 0. Later fades reuse
+    /// it; a normal cut detaches it by setting the scene directly again.
+    pub(crate) fn switch_scene_fade(
+        &mut self,
+        name: &str,
+        duration_ms: u32,
+    ) -> Result<(), RuntimeError> {
+        if self.studio_mode {
+            return self.switch_scene(name);
+        }
+        self.finish_drag();
+        self.selected = None;
+        self.publish_frame();
+        self.ensure_display_scene()?;
+        let index = self
+            .scenes
+            .iter()
+            .position(|scene| scene.name == name)
+            .ok_or_else(|| RuntimeError::message(format!("There is no scene named \"{name}\".")))?;
+        if index == self.program {
+            return Ok(());
+        }
+
+        if self.fade_transition.is_none() {
+            let source_type = self
+                .context
+                .source_type("fade_transition")
+                .map_err(engine)?
+                .ok_or_else(|| {
+                    RuntimeError::message("The fade transition is not available in this OBS build.")
+                })?;
+            let source = self
+                .context
+                .create_source(&source_type, "RustLabs Fade", None)
+                .map_err(engine)?;
+            self.fade_transition = Some(source);
+        }
+
+        let duration_ms = duration_ms.clamp(100, 2_000);
+        self.scenes[self.program]
+            .scene
+            .set_to_channel(0)
+            .map_err(engine)?;
+        // SAFETY: this runs on the OBS runtime thread. The scene sources stay owned
+        // by the session for the complete call.
+        let current_source = unsafe { libobs::obs_get_output_source(0) };
+        self.scenes[index].scene.set_to_channel(0).map_err(engine)?;
+        let destination_source = unsafe { libobs::obs_get_output_source(0) };
+        let name = std::ffi::CString::new("RustLabs Fade")
+            .map_err(|_| RuntimeError::message("The fade transition name is invalid."))?;
+        // SAFETY: this runs on the OBS runtime thread. The scene and transition
+        // sources stay owned by the session; the temporary name reference is released.
+        unsafe {
+            let transition = libobs::obs_get_source_by_name(name.as_ptr());
+            if transition.is_null() || current_source.is_null() || destination_source.is_null() {
+                if !transition.is_null() {
+                    libobs::obs_source_release(transition);
+                }
+                return Err(RuntimeError::message("The fade transition is unavailable."));
+            }
+            libobs::obs_transition_set(transition, current_source);
+            libobs::obs_set_output_source(0, transition);
+            libobs::obs_transition_start(
+                transition,
+                libobs::obs_transition_mode_OBS_TRANSITION_MODE_AUTO,
+                duration_ms,
+                destination_source,
+            );
+            libobs::obs_source_release(transition);
+        }
+
+        let scene = self.scenes[index].scene.clone();
+        if let Some(preview) = &self.preview {
+            preview
+                .set_target(PreviewTarget::Scene(scene.clone()))
+                .map_err(engine)?;
+        }
+        self.display_scene = Some(scene);
+        self.current = index;
+        self.program = index;
         self.remember();
         Ok(())
     }

@@ -23,6 +23,6 @@ pub use runtime::{capture_titles, ObsRuntime};
 pub use types::{
     AppliedFilter, AudioChannel, AudioLevel, CapabilitiesSnapshot, EncoderInfo, FieldOption,
     FilterChoice, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig, SourceField,
-    SourceInspector, SourceTransform, StreamSettings, StudioHealth, StudioSnapshot, StudioSource,
-    VideoEncoderChoice,
+    SourceInspector, SourceTransform, StreamSettings, StreamSummary, StudioHealth, StudioSnapshot,
+    StudioSource, VideoEncoderChoice,
 };

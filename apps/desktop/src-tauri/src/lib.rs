@@ -379,6 +379,14 @@ fn switch_scene(state: State<AppState>, name: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn switch_scene_fade(state: State<AppState>, name: String, duration_ms: u32) -> Result<(), String> {
+    state
+        .runtime
+        .switch_scene_fade(&name, duration_ms)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 fn set_studio_mode(state: State<AppState>, enabled: bool) -> Result<(), String> {
     state
         .runtime
@@ -525,6 +533,14 @@ fn studio_health(state: State<AppState>) -> Result<obs_runtime::StudioHealth, St
 }
 
 #[tauri::command]
+fn stream_summary(state: State<AppState>) -> Result<Option<obs_runtime::StreamSummary>, String> {
+    state
+        .runtime
+        .stream_summary()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
     state
         .runtime
@@ -642,6 +658,7 @@ pub fn run() {
             stop_stream,
             create_scene,
             switch_scene,
+            switch_scene_fade,
             set_studio_mode,
             cut_to_program,
             set_source_locked,
@@ -657,6 +674,7 @@ pub fn run() {
             set_audio_monitor,
             set_audio_sync,
             studio_health,
+            stream_summary,
             move_source,
             place_source,
             apply_template,

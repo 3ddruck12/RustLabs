@@ -155,6 +155,15 @@ pub struct StudioHealth {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct StreamSummary {
+    pub duration_seconds: u64,
+    pub dropped_frames: u64,
+    pub output_frames: u64,
+    pub recording_path: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StudioSnapshot {
     pub scenes: Vec<String>,
     pub scene_name: String,

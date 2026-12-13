@@ -1759,6 +1759,31 @@ button:disabled { opacity: 0.4; }
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
 }
 
+.summary-card {
+  width: min(460px, calc(100% - 48px));
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: #102430;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  margin: 18px 0 4px;
+}
+
+.summary-grid dt {
+  color: var(--muted);
+}
+
+.summary-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .settings aside {
   display: flex;
   flex-direction: column;

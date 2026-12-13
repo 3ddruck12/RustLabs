@@ -10,7 +10,7 @@ use crate::error::RuntimeError;
 use crate::session::Session;
 use crate::types::{
     AudioLevel, CapabilitiesSnapshot, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig,
-    SourceInspector, SourceTransform, StreamSettings, StudioHealth, StudioSnapshot,
+    SourceInspector, SourceTransform, StreamSettings, StreamSummary, StudioHealth, StudioSnapshot,
     VideoEncoderChoice,
 };
 
@@ -171,6 +171,13 @@ impl ObsRuntime {
         })
     }
 
+    pub fn switch_scene_fade(&self, name: &str, duration_ms: u32) -> Result<(), RuntimeError> {
+        let name = name.to_string();
+        self.call(Duration::from_secs(15), move |session| {
+            session.switch_scene_fade(&name, duration_ms)
+        })
+    }
+
     pub fn set_studio_mode(&self, enabled: bool) -> Result<(), RuntimeError> {
         self.call(Duration::from_secs(15), move |session| {
             session.set_studio_mode(enabled)
@@ -282,6 +289,12 @@ impl ObsRuntime {
             Duration::from_secs(2),
             |session| Ok(session.studio_health()),
         )
+    }
+
+    pub fn stream_summary(&self) -> Result<Option<StreamSummary>, RuntimeError> {
+        self.call(Duration::from_secs(2), |session| {
+            Ok(session.stream_summary())
+        })
     }
 
     pub fn set_audio_volume(&self, name: &str, volume: f32) -> Result<(), RuntimeError> {
