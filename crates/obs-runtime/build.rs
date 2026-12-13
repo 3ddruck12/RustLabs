@@ -19,7 +19,6 @@ fn main() {
 fn windows_main() {
     use std::fs;
     use std::path::Path;
-    use std::process::Command;
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let runtime = env::var("RUSTLABS_OBS_ROOT")

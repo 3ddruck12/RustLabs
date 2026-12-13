@@ -126,6 +126,8 @@ npm run tauri dev
 
 `npm install` is only needed the first time. The window opens on the editor. Scenes are stored in `%LOCALAPPDATA%\RustLabs\studio.json` on Windows and `~/.local/share/RustLabs/studio.json` on Linux. Logs for the current day sit next to that file in `logs`.
 
+The TypeScript command bindings live in `apps/desktop/src/app/bindings.ts` and are generated from the Rust commands. After changing a Tauri command signature, run `npm run bindings` in `apps/desktop`. CI regenerates the file and fails if it differs from the committed one.
+
 ## Phase 0 spike
 
 From the repo root, with ffmpeg on `PATH`:
