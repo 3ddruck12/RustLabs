@@ -26,11 +26,11 @@ The layout page can leave a column for chat. That column is a place in the layou
 
 GitHub Actions builds an unsigned Windows installer when a version tag is pushed, plus a Debian package and an AppImage for Linux. The Windows setup installs for the current user and includes the OBS 32.1.0 runtime, including the browser plugin used by alert boxes. It is not code-signed, so Windows SmartScreen warns the first time it runs. A local build of this version produced a 119 MB setup. The installed folder is larger, because that file is compressed.
 
-The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.0`.
+The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.1`.
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 The release is published on that tag. Running the Release workflow by hand, without a tag, builds the same packages and stores them as Actions artifacts.

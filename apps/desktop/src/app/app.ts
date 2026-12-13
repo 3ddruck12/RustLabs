@@ -353,6 +353,8 @@ export class App {
     label: 'Starting soon',
   });
   protected readonly countdownMinutes = signal(5);
+  protected readonly countdownTarget = signal(readSetting('rustlabs.countdownTarget'));
+  protected readonly musicPath = signal('');
   protected readonly timerOverlayUrl = signal('');
   protected readonly themes = signal<ThemeSummary[]>([]);
   protected readonly activeTheme = signal('');
@@ -619,6 +621,43 @@ export class App {
   protected stopCountdown(): void {
     invoke<TimerSnapshot>('timer_stop')
       .then((timer) => this.countdown.set(timer))
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected setCountdownTarget(scene: string): void {
+    this.countdownTarget.set(scene);
+    writeSetting('rustlabs.countdownTarget', scene);
+  }
+
+  protected prepareStartingSoon(): void {
+    invoke('apply_template', { template: 'starting' })
+      .then(() => {
+        const tasks: Promise<unknown>[] = [];
+        const overlay = this.timerOverlayUrl();
+        const music = this.musicPath().trim();
+        if (overlay) {
+          tasks.push(
+            invoke('add_source', { kind: 'browser', name: 'Stream Timer', detail: overlay }),
+          );
+        }
+        if (music) {
+          tasks.push(
+            invoke('add_source', { kind: 'media', name: 'Starting Music', detail: music }),
+          );
+        }
+        return Promise.all(tasks);
+      })
+      .then(() => this.refresh())
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected addMusicSource(): void {
+    const path = this.musicPath().trim();
+    if (!path) {
+      return;
+    }
+    invoke('add_source', { kind: 'media', name: 'Starting Music', detail: path })
+      .then(() => this.refresh())
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
@@ -1555,8 +1594,24 @@ export class App {
   }
 
   private pollTimer(): void {
+    const before = this.countdown();
     invoke<TimerSnapshot>('timer_snapshot')
-      .then((timer) => this.countdown.set(timer))
+      .then((timer) => {
+        if (
+          before.mode === 'countdown' &&
+          before.running &&
+          timer.mode === 'countdown' &&
+          !timer.running &&
+          timer.remainingSeconds === 0
+        ) {
+          const target = this.countdownTarget();
+          if (target) {
+            this.switchScene(target);
+            this.note(`Countdown finished; switched to ${target}`);
+          }
+        }
+        this.countdown.set(timer);
+      })
       .catch(() => undefined);
   }
 
@@ -1728,4 +1783,21 @@ function formatDuration(totalSeconds: number): string {
   return `${hours.toString().padStart(2, '0')}:${minutes
     .toString()
     .padStart(2, '0')}:${rest.toString().padStart(2, '0')}`;
+}
+
+
+function readSetting(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSetting(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage is optional.
+  }
 }

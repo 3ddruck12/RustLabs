@@ -747,6 +747,19 @@
             <button type="button" class="text-btn" (click)="startCountdown()">{{ 'Start countdown' | t }}</button>
             <button type="button" class="text-btn" (click)="stopCountdown()">{{ 'Stop countdown' | t }}</button>
           </div>
+          <label>{{ 'When countdown ends' | t }}
+            <select [value]="countdownTarget()" (change)="setCountdownTarget(textValue($event))">
+              <option value="">{{ 'Stay on current scene' | t }}</option>
+              @for (scene of scenes(); track scene) {
+                <option [value]="scene" [selected]="scene === countdownTarget()">{{ scene }}</option>
+              }
+            </select>
+          </label>
+          <label>{{ 'Music file' | t }} <input [value]="musicPath()" (input)="musicPath.set(textValue($event))" placeholder="/path/to/music.mp3" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="addMusicSource()">{{ 'Add music to scene' | t }}</button>
+            <button type="button" class="text-btn" (click)="prepareStartingSoon()">{{ 'Prepare Starting Soon' | t }}</button>
+          </div>
           @if (timerOverlayUrl()) {
             <label>{{ 'Timer overlay URL' | t }} <input readonly [value]="timerOverlayUrl()" /></label>
             <div class="timer-actions">
