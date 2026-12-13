@@ -825,6 +825,8 @@ impl Session {
         };
         match kind {
             "display" => self.add_display_source(&name)?,
+            "display-pipewire" => self.add_pipewire_display_source(&name)?,
+            "window-pipewire" => self.add_pipewire_window_source(&name)?,
             "text" => self.add_text_source(&name, detail)?,
             "browser" => self.add_browser_source(&name, detail)?,
             "image" => self.add_image_source(&name, detail)?,
@@ -1110,6 +1112,38 @@ impl Session {
         self.current_sources().push(SourceSlot {
             name: name.to_string(),
             kind: "display".to_string(),
+            detail: String::new(),
+            visible: true,
+            settings: String::new(),
+        });
+        Ok(())
+    }
+
+    fn add_pipewire_display_source(&mut self, name: &str) -> Result<(), RuntimeError> {
+        platform::add_pipewire_display_source(
+            &mut self.context,
+            &mut self.scenes[self.current].scene,
+            name,
+        )?;
+        self.current_sources().push(SourceSlot {
+            name: name.to_string(),
+            kind: "display-pipewire".to_string(),
+            detail: String::new(),
+            visible: true,
+            settings: String::new(),
+        });
+        Ok(())
+    }
+
+    fn add_pipewire_window_source(&mut self, name: &str) -> Result<(), RuntimeError> {
+        platform::add_pipewire_window_source(
+            &mut self.context,
+            &mut self.scenes[self.current].scene,
+            name,
+        )?;
+        self.current_sources().push(SourceSlot {
+            name: name.to_string(),
+            kind: "window-pipewire".to_string(),
             detail: String::new(),
             visible: true,
             settings: String::new(),
@@ -2908,7 +2942,8 @@ fn source_extent(kind: &str, settings: &str, detail: &str) -> (f32, f32) {
         "text" => text_extent(&parsed, detail),
         "browser" => (800.0, 600.0),
         "webcam" => (640.0, 480.0),
-        "color" | "display" | "window" | "game" | "media" | "image" => (1920.0, 1080.0),
+        "color" | "display" | "display-pipewire" | "window" | "window-pipewire" | "game"
+        | "media" | "image" => (1920.0, 1080.0),
         _ => (320.0, 240.0),
     }
 }

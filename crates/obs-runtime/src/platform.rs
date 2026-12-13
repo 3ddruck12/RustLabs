@@ -81,6 +81,26 @@ mod windows {
         }
     }
 
+    pub(crate) fn add_pipewire_display_source(
+        _context: &mut ObsContext,
+        _scene: &mut ObsSceneRef,
+        _name: &str,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError::message(
+            "PipeWire capture is only available on Linux.",
+        ))
+    }
+
+    pub(crate) fn add_pipewire_window_source(
+        _context: &mut ObsContext,
+        _scene: &mut ObsSceneRef,
+        _name: &str,
+    ) -> Result<(), RuntimeError> {
+        Err(RuntimeError::message(
+            "PipeWire capture is only available on Linux.",
+        ))
+    }
+
     pub(crate) fn capture_windows(game: bool) -> Result<Vec<ListedWindow>, RuntimeError> {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
@@ -140,6 +160,7 @@ mod linux {
     use std::path::{Path, PathBuf};
 
     use libobs_simple::sources::linux::{
+        pipewire::{PipeWireScreenCaptureSourceBuilder, PipeWireWindowCaptureSourceBuilder},
         LinuxGeneralScreenCaptureBuilder, LinuxGeneralWindowCaptureBuilder,
     };
     use libobs_wrapper::context::ObsContext;
@@ -183,6 +204,38 @@ mod linux {
             builder = builder.set_capture_window(window_id);
         }
         let item = builder.add_to_scene(scene).map_err(engine)?;
+        item.fit_source_to_screen().map_err(engine).map(|_| ())
+    }
+
+    /// Capture a screen through PipeWire even when the OBS display platform is X11.
+    /// This is what lets an XWayland app capture native Wayland windows.
+    pub(crate) fn add_pipewire_display_source(
+        context: &mut ObsContext,
+        scene: &mut ObsSceneRef,
+        name: &str,
+    ) -> Result<(), RuntimeError> {
+        let item = context
+            .source_builder::<PipeWireScreenCaptureSourceBuilder, _>(name)
+            .map_err(engine)?
+            .set_show_cursor(false)
+            .add_to_scene(scene)
+            .map_err(engine)?;
+        item.fit_source_to_screen().map_err(engine).map(|_| ())
+    }
+
+    /// Window capture through the desktop portal. The user picks the window in the
+    /// system dialog; no client-side window list is required.
+    pub(crate) fn add_pipewire_window_source(
+        context: &mut ObsContext,
+        scene: &mut ObsSceneRef,
+        name: &str,
+    ) -> Result<(), RuntimeError> {
+        let item = context
+            .source_builder::<PipeWireWindowCaptureSourceBuilder, _>(name)
+            .map_err(engine)?
+            .set_show_cursor(false)
+            .add_to_scene(scene)
+            .map_err(engine)?;
         item.fit_source_to_screen().map_err(engine).map(|_| ())
     }
 

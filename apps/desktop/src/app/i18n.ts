@@ -155,6 +155,10 @@ const GERMAN: Record<string, string> = {
 
   // Source picker
   'Display': 'Bildschirm',
+  'Display (PipeWire)': 'Bildschirm (PipeWire)',
+  'Wayland or X11 screen': 'Wayland- oder X11-Bildschirm',
+  'Window (PipeWire)': 'Fenster (PipeWire)',
+  'Pick a window in the portal': 'Fenster im Portal auswählen',
   'A monitor': 'Ein Monitor',
   'Window': 'Fenster',
   'One app window': 'Ein Anwendungsfenster',

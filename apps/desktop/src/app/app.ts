@@ -316,6 +316,12 @@ export class App {
     { id: 'image', label: 'Image', hint: 'A picture file' },
     { id: 'webcam', label: 'Webcam', hint: 'The first camera' },
     { id: 'media', label: 'Media', hint: 'A video or audio file' },
+    ...(navigator.userAgent.includes('Linux')
+      ? [
+          { id: 'display-pipewire', label: 'Display (PipeWire)', hint: 'Wayland or X11 screen' },
+          { id: 'window-pipewire', label: 'Window (PipeWire)', hint: 'Pick a window in the portal' },
+        ]
+      : []),
   ];
 
   protected readonly status = signal('Starting the studio…');
@@ -999,8 +1005,10 @@ export class App {
   protected kindPath(kind: string, name = ''): string {
     switch (kind) {
       case 'display':
+      case 'display-pipewire':
         return 'M3.5 5h17v11h-17zM8 19.5h8M12 16v3.5';
       case 'window':
+      case 'window-pipewire':
         return 'M3.5 4.5h17v15h-17zM3.5 8.5h17';
       case 'game':
         return 'M7 10h10a2 2 0 0 1 2 2v1.2a2 2 0 0 1-2 2h-1l-1.6 1.8h-4.8L8 15.2H7a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2zM8.2 13h2.4M9.4 11.8v2.4M15.2 12.4h.1M16.8 13.6h.1';
