@@ -201,6 +201,7 @@ PLAN.md
 - [x] First widget: uptime timer. The backend owns the clock; the UI renders it as a live pill
 - [x] Countdown mode for Starting Soon / BRB, using the same backend clock
 - [x] Stream overlay page (`timer.html` served locally) so a themed timer can be added as a browser source
+- [x] Theme selector under Settings → Appearance, backed by the same JSON store the MCP server writes
 - [x] `rustlabs-mcp` stdio server: tools `theme.list`, `theme.get`, `theme.create`, `theme.update`, `theme.preview`, `theme.apply`, `theme.export`; resources for the schema and sample themes; prompts for brand-to-theme generation
 - [ ] Theme authoring safety: declarative JSON/CSS variables only; optional HTML/CSS templates are sandboxed with an allowlist and no network access; MCP writes only validated themes
 - [ ] CI: schema validation, sample themes, MCP contract tests, and a screenshot of the timer in light/dark themes
