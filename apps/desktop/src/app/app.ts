@@ -215,6 +215,11 @@ interface StudioHealth {
   message: string | null;
 }
 
+interface ThemeSummary {
+  name: string;
+  description: string;
+}
+
 interface TimerSnapshot {
   mode: 'off' | 'countdown';
   running: boolean;
@@ -343,6 +348,8 @@ export class App {
   });
   protected readonly countdownMinutes = signal(5);
   protected readonly timerOverlayUrl = signal('');
+  protected readonly themes = signal<ThemeSummary[]>([]);
+  protected readonly activeTheme = signal('');
   protected readonly showSceneForm = signal(false);
   protected readonly sceneDraft = signal('');
   protected readonly picker = signal(false);
@@ -485,6 +492,7 @@ export class App {
   constructor() {
     this.persistLayouts();
     this.applyTheme();
+    this.loadThemes();
     this.pollTimer();
     this.loadOverlayUrl();
     window.setInterval(() => this.applyTheme(), 2000);
@@ -577,6 +585,19 @@ export class App {
 
   protected liveTimer(): string {
     return formatDuration(this.health().uptimeSeconds);
+  }
+
+  protected applyThemeByName(name: string): void {
+    invoke<[string, string][]>('theme_apply', { name })
+      .then((variables) => {
+        this.activeTheme.set(name);
+        const style = document.documentElement.style;
+        for (const [key, value] of variables) {
+          style.setProperty(key, value);
+        }
+        this.status.set(`Theme: ${name}`);
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
   protected countdownTimer(): string {
@@ -903,6 +924,7 @@ export class App {
   protected openSettings(section = 'General'): void {
     this.settingsSection.set(section);
     this.settingsOpen.set(true);
+    this.loadThemes();
     this.sendPreview();
   }
 
@@ -1513,6 +1535,15 @@ export class App {
     call
       .then(() => this.refresh())
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private loadThemes(): void {
+    invoke<ThemeSummary[]>('themes_list')
+      .then((themes) => this.themes.set(themes))
+      .catch(() => undefined);
+    invoke<string>('theme_active')
+      .then((name) => this.activeTheme.set(name))
+      .catch(() => undefined);
   }
 
   private pollTimer(): void {

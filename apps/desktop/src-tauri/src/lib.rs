@@ -78,6 +78,10 @@ impl ThemeState {
         let _ = std::fs::write(active_theme_path(), name);
         Ok(self.variables())
     }
+
+    fn current(&self) -> String {
+        self.active.clone()
+    }
 }
 
 fn active_theme_path() -> std::path::PathBuf {
@@ -103,6 +107,16 @@ fn themes_list(state: State<AppState>) -> Result<Vec<ThemeSummary>, String> {
         .store
         .list()
         .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn theme_active(state: State<AppState>) -> String {
+    let mut theme = state
+        .theme
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    theme.refresh();
+    theme.current()
 }
 
 #[tauri::command]
@@ -612,6 +626,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             theme_variables,
             themes_list,
+            theme_active,
             theme_apply,
             timer_snapshot,
             timer_start,

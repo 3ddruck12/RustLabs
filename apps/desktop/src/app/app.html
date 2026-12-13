@@ -764,7 +764,16 @@
         } @else if (settingsSection() === 'Video') {
           <p class="hint">{{ 'Canvas is 1920×1080 at 60 fps. Hardware encoding is used when the GPU provides it.' | t }}</p>
         } @else if (settingsSection() === 'Audio') {
-          <p class="hint">{{ 'Desktop and microphone use the Windows default devices. Levels are on the mixer.' | t }}</p>
+          <p class="hint">{{ 'Desktop and microphone use the default audio devices. Levels are on the mixer.' | t }}</p>
+        } @else if (settingsSection() === 'Appearance') {
+          <label>{{ 'Theme' | t }}
+            <select [value]="activeTheme()" (change)="applyThemeByName(textValue($event))">
+              @for (theme of themes(); track theme.name) {
+                <option [value]="theme.name" [selected]="theme.name === activeTheme()">{{ theme.name }}</option>
+              }
+            </select>
+          </label>
+          <p class="hint">{{ 'Themes control the timer and future widget styling. They are stored as JSON in the RustLabs data folder.' | t }}</p>
         } @else {
           <p class="hint">{{ settingsSection() }} is not available in this build.</p>
         }

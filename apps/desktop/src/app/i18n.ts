@@ -28,8 +28,11 @@ const GERMAN: Record<string, string> = {
   'Cut': 'Schnitt',
   'Desktop and microphone appear here when the audio devices are available.':
     'Desktop-Audio und Mikrofon erscheinen hier, sobald die Audiogeräte verfügbar sind.',
-  'Desktop and microphone use the Windows default devices. Levels are on the mixer.':
-    'Desktop und Mikrofon verwenden die Standardgeräte. Pegel stehen im Mixer.',
+  'Desktop and microphone use the default audio devices. Levels are on the mixer.':
+    'Desktop und Mikrofon verwenden die Standard-Audiogeräte. Pegel stehen im Mixer.',
+  'Theme': 'Design',
+  'Themes control the timer and future widget styling. They are stored as JSON in the RustLabs data folder.':
+    'Designs steuern den Timer und künftige Widgets. Sie liegen als JSON im RustLabs-Datenordner.',
   'Dock': 'Andocken',
   'Dock layout': 'Dock-Layout',
   'Dock position': 'Dock-Position',
