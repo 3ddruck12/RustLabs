@@ -467,6 +467,8 @@ export class App {
 
   constructor() {
     this.persistLayouts();
+    this.applyTheme();
+    window.setInterval(() => this.applyTheme(), 2000);
     afterNextRender(() => {
       const element = this.preview().nativeElement;
       // Bounds calls finish on the UI thread in arrival order only if one is
@@ -1454,6 +1456,17 @@ export class App {
     call
       .then(() => this.refresh())
       .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  private applyTheme(): void {
+    invoke<[string, string][]>('theme_variables')
+      .then((variables) => {
+        const style = document.documentElement.style;
+        for (const [name, value] of variables) {
+          style.setProperty(name, value);
+        }
+      })
+      .catch(() => undefined);
   }
 
   private refresh(): Promise<void> {

@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 obs-runtime = { path = "../../../crates/obs-runtime" }
+rustlabs-design = { path = "../../../crates/rustlabs-design" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2", features = [] }

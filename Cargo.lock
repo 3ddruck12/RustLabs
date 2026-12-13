@@ -3087,6 +3087,7 @@ name = "rustlabs-desktop"
 version = "0.1.0"
 dependencies = [
  "obs-runtime",
+ "rustlabs-design",
  "serde",
  "serde_json",
  "tauri",

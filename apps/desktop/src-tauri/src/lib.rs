@@ -9,12 +9,90 @@ use std::time::Duration;
 
 use obs_runtime::{ObsRuntime, RuntimeConfig, SourceTransform, StreamSettings};
 use preview::{CssRect, Placement, PreviewPopup};
+use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
 use tauri::{AppHandle, Manager, State, WindowEvent};
 
 struct AppState {
     runtime: ObsRuntime,
     owner: isize,
     preview: Mutex<PreviewPopup>,
+    theme: Mutex<ThemeState>,
+}
+
+struct ThemeState {
+    store: ThemeStore,
+    active: String,
+    theme: Theme,
+}
+
+impl ThemeState {
+    fn load() -> Self {
+        let root = obs_runtime::data_dir().join("themes");
+        let store = ThemeStore::new(root);
+        let default = Theme::default();
+        if store.load(&default.name).is_err() {
+            let _ = store.save(&default);
+        }
+        let active = std::fs::read_to_string(active_theme_path())
+            .ok()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| default.name.clone());
+        let theme = store
+            .resolve(&active)
+            .or_else(|_| store.resolve(&default.name))
+            .unwrap_or(default);
+        Self {
+            store,
+            active,
+            theme,
+        }
+    }
+
+    fn variables(&self) -> Vec<(String, String)> {
+        self.theme.css_variables("timer")
+    }
+
+    fn apply(&mut self, name: &str) -> Result<Vec<(String, String)>, String> {
+        let theme = self.store.resolve(name).map_err(|err| err.to_string())?;
+        self.theme = theme;
+        self.active = name.to_string();
+        let _ = std::fs::write(active_theme_path(), name);
+        Ok(self.variables())
+    }
+}
+
+fn active_theme_path() -> std::path::PathBuf {
+    obs_runtime::data_dir().join("active-theme.txt")
+}
+
+#[tauri::command]
+fn theme_variables(state: State<AppState>) -> Vec<(String, String)> {
+    state
+        .theme
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .variables()
+}
+
+#[tauri::command]
+fn themes_list(state: State<AppState>) -> Result<Vec<ThemeSummary>, String> {
+    state
+        .theme
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .store
+        .list()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn theme_apply(state: State<AppState>, name: String) -> Result<Vec<(String, String)>, String> {
+    state
+        .theme
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .apply(&name)
 }
 
 #[tauri::command]
@@ -481,6 +559,9 @@ pub fn run() {
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            theme_variables,
+            themes_list,
+            theme_apply,
             set_preview_bounds,
             set_overlay_url,
             studio_snapshot,
@@ -546,6 +627,7 @@ pub fn run() {
                 runtime,
                 owner,
                 preview: Mutex::new(popup),
+                theme: Mutex::new(ThemeState::load()),
             });
 
             let handle = app.handle().clone();
