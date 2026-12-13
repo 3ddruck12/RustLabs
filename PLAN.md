@@ -149,7 +149,7 @@ PLAN.md
 ## Phase 2 — Scenes, sources, mixer (the editor)
 
 - [ ] Scenes: create, rename, delete, reorder, duplicate, switch
-- [ ] Sources: display capture, window capture, game capture, video capture device (webcam), audio input/output, image, media file, color, text (GDI+/FreeType), browser
+- [ ] Sources: display capture, window capture, game capture, video capture device (webcam), audio input/output, image, media file, color, text (GDI+/FreeType), browser. On Linux, also expose PipeWire screen/window capture explicitly; it can capture native Wayland windows while the app itself keeps the X11/XWayland preview.
 - [ ] Source properties UI, generated from libobs property definitions (`obs_properties_t`) so new source types work automatically
 - [ ] Transform in preview: select, move, resize, crop (alt-drag), snap to edges and center, lock
 - [ ] Ordering, visibility toggle, groups
@@ -192,6 +192,7 @@ PLAN.md
 - [ ] Scene collection templates: 3 built-in starter themes (Just Chatting, Gameplay, BRB/Starting Soon)
 - [ ] Custom dock panels: any URL as a dock
 - [ ] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
+- [ ] Linux virtual camera via `v4l2loopback` (optional module; user must load the kernel module)
 
 **Design kit and agent authoring (cross-widget, not timer-specific)**
 - [x] `rustlabs-design` crate: versioned `rustlabs.theme/1` schema with design tokens and per-widget overrides
@@ -209,7 +210,7 @@ PLAN.md
 
 ## Phase 6 — Import, polish, release
 
-- [ ] Import OBS scene collections (`basic/scenes/*.json`) with source type mapping and a report of unsupported items
+- [ ] Import OBS scene collections (`basic/scenes/*.json`) with source type mapping and a report of unsupported items. Linux mapping: `monitor_capture`→`xshm_input` or PipeWire, `window_capture`/`game_capture`→`xcomposite_input` or PipeWire, `dshow_input`→`v4l2_input`, `wasapi_*`→`pulse_*`, `text_gdiplus`→`text_ft2_source`.
 - [ ] Import Streamlabs scene collections where the format is readable. Log anything unsupported.
 - [ ] Load third-party OBS plugins from a plugins folder (same ABI as the bundled OBS version)
 - [ ] First-run wizard: import from OBS/Streamlabs or start from a template
@@ -300,3 +301,5 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 2026-12-13 — The widget overlay server binds only to `127.0.0.1` on an ephemeral port and serves `timer.html`, `/api/timer`, and `/api/theme`. It uses `tiny_http` and the standard library, so Windows and Linux share the same implementation. The app exposes the overlay URL in Settings so it can be copied or added as a browser source. The countdown clock is monotonic (`Instant`), and uptime remains owned by the OBS runtime.
 
 2026-12-13 — Version 0.2.0 groups the Linux desktop, German UI, universal design-token and timer work, countdown, timer overlay, and the MCP authoring server. The previous 0.1.0 release stays as the initial Windows-only build. The tag must match `tauri.conf.json` and is created only after the release workflow is green.
+
+2026-12-13 — Reviewed DevGnott/slobsLinux#1 (Streamlabs Desktop on Linux). Confirmations: X11/XWayland is the practical preview path; PipeWire screen/window sources are advertised for both X11 and Wayland, so an X11 preview can coexist with native Wayland capture; `libobs-opengl` must be the Linux graphics module; keep libobs isolated from `/usr/local` so distro OBS plugins are not mixed in; fontconfig supplies text-source fonts. Adopted into the plan: explicit PipeWire capture sources on Linux, the source-type mapping for OBS imports, and a later v4l2loopback virtual camera. Their build lacks browser sources/CEF and global hotkeys; RustLabs already bundles obs-browser/CEF and does not implement global hotkeys yet. Their preview is an X11 child window; ours is an owned popup, but the X11 constraint is the same.
