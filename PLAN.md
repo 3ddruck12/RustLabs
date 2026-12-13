@@ -195,7 +195,7 @@ PLAN.md
 
 **Design kit and agent authoring (cross-widget, not timer-specific)**
 - [x] `rustlabs-design` crate: versioned `rustlabs.theme/1` schema with design tokens and per-widget overrides
-- [ ] Theme loader, validation, inheritance (`extends`), and live reload from `~/.local/share/RustLabs/themes/`
+- [x] Theme loader, validation, inheritance (`extends`), and live reload from `~/.local/share/RustLabs/themes/`
 - [ ] Shared CSS-variable contract so the Angular UI and OBS browser-source overlays render the same theme
 - [x] First widget: uptime timer. The backend owns the clock; the UI renders it as a live pill
 - [ ] Countdown mode for Starting Soon / BRB, using the same backend clock
