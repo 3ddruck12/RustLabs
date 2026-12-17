@@ -10,7 +10,9 @@ mod timer;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use obs_runtime::{ObsRuntime, RuntimeConfig, SourceTransform, StreamSettings};
+use obs_runtime::{
+    ObsRuntime, OutputConfig, RuntimeConfig, SourceTransform, StreamSettings, VideoSettings,
+};
 use preview::{CssRect, Placement, PreviewPopup};
 use rustlabs_design::{Theme, ThemeStore, ThemeSummary};
 use specta_typescript::Typescript;
@@ -34,6 +36,10 @@ struct StreamConfig {
     server: String,
     key: String,
     bitrate: u32,
+    encoder: String,
+    preset: String,
+    audio_bitrate_kbps: u32,
+    keyframe_interval_secs: u32,
 }
 
 struct ThemeState {
@@ -208,10 +214,12 @@ fn set_source_visible(state: State<AppState>, name: String, visible: bool) -> Re
 }
 
 #[tauri::command]
-fn start_recording(state: State<AppState>) -> Result<String, String> {
-    state
-        .runtime
-        .start_studio_recording()
+fn start_recording(state: State<AppState>, config: Option<OutputConfig>) -> Result<String, String> {
+    let result = match config {
+        Some(config) => state.runtime.start_studio_recording_with(&config),
+        None => state.runtime.start_studio_recording(),
+    };
+    result
         .map(|info| info.path.display().to_string())
         .map_err(|err| err.to_string())
 }
@@ -225,25 +233,50 @@ fn stop_recording(state: State<AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn start_stream(
     state: State<AppState>,
     server: String,
     key: String,
     bitrate: u32,
+    encoder: Option<String>,
+    preset: Option<String>,
+    audio_bitrate_kbps: Option<u32>,
+    keyframe_interval_secs: Option<u32>,
 ) -> Result<(), String> {
+    let encoder = encoder.unwrap_or_else(|| "auto".to_string());
+    let preset = preset.unwrap_or_else(|| "balanced".to_string());
+    let audio_bitrate_kbps = audio_bitrate_kbps.unwrap_or(160).clamp(64, 320);
+    let keyframe_interval_secs = keyframe_interval_secs.unwrap_or(2).clamp(1, 10);
     let bitrate = bitrate.clamp(500, 51_200);
+    if let Ok(entry) = stream_key_entry() {
+        let _ = entry.set_password(&key);
+    }
     if let Ok(mut config) = state.stream.lock() {
         config.server = server.clone();
         config.key = key.clone();
         config.bitrate = bitrate;
+        config.encoder = encoder.clone();
+        config.preset = preset.clone();
+        config.audio_bitrate_kbps = audio_bitrate_kbps;
+        config.keyframe_interval_secs = keyframe_interval_secs;
     }
+    let prefer_hardware = !encoder.eq_ignore_ascii_case("x264");
     state
         .runtime
         .start_display_stream(StreamSettings {
             server: &server,
             key: &key,
             video_bitrate_kbps: bitrate,
-            prefer_hardware: true,
+            audio_bitrate_kbps,
+            prefer_hardware,
+            encoder: match encoder.to_ascii_lowercase().as_str() {
+                "x264" => obs_runtime::VideoEncoderChoice::X264,
+                "nvenc" => obs_runtime::VideoEncoderChoice::Nvenc,
+                _ => obs_runtime::VideoEncoderChoice::Auto,
+            },
+            preset: &preset,
+            keyframe_interval_secs,
         })
         .map_err(|err| err.to_string())
 }
@@ -653,6 +686,50 @@ fn stream_summary(state: State<AppState>) -> Result<Option<obs_runtime::StreamSu
 }
 
 #[tauri::command]
+fn studio_stats(state: State<AppState>) -> Result<obs_runtime::StatsSnapshot, String> {
+    state.runtime.stats().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn auto_configure(state: State<AppState>) -> Result<obs_runtime::AutoConfig, String> {
+    state
+        .runtime
+        .auto_configure()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn get_video_settings() -> VideoSettings {
+    obs_runtime::video_settings()
+}
+
+#[tauri::command]
+fn set_video_settings(settings: VideoSettings) -> Result<VideoSettings, String> {
+    let settings = settings.normalized();
+    obs_runtime::save_video_settings(settings).map_err(|err| err.to_string())?;
+    Ok(settings)
+}
+
+fn stream_key_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("RustLabs", "stream-key").map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn save_stream_key(key: String) -> Result<(), String> {
+    stream_key_entry()?
+        .set_password(&key)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn load_stream_key() -> Option<String> {
+    stream_key_entry()
+        .ok()
+        .and_then(|entry| entry.get_password().ok())
+        .filter(|key| !key.is_empty())
+}
+
+#[tauri::command]
 fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
     state
         .runtime
@@ -856,7 +933,15 @@ fn apply_shortcut(app: &AppHandle, action: ShortcutAction) -> Result<(), String>
                         server: &config.server,
                         key: &config.key,
                         video_bitrate_kbps: config.bitrate,
-                        prefer_hardware: true,
+                        audio_bitrate_kbps: config.audio_bitrate_kbps,
+                        prefer_hardware: !config.encoder.eq_ignore_ascii_case("x264"),
+                        encoder: match config.encoder.to_ascii_lowercase().as_str() {
+                            "x264" => obs_runtime::VideoEncoderChoice::X264,
+                            "nvenc" => obs_runtime::VideoEncoderChoice::Nvenc,
+                            _ => obs_runtime::VideoEncoderChoice::Auto,
+                        },
+                        preset: &config.preset,
+                        keyframe_interval_secs: config.keyframe_interval_secs,
                     })
                     .map_err(|err| err.to_string())
             }
@@ -968,6 +1053,12 @@ fn specta_builder() -> SpectaBuilder<tauri::Wry> {
             set_audio_sync,
             studio_health,
             stream_summary,
+            studio_stats,
+            auto_configure,
+            get_video_settings,
+            set_video_settings,
+            save_stream_key,
+            load_stream_key,
             move_source,
             place_source,
             apply_template,
@@ -1053,6 +1144,12 @@ pub fn run() {
             set_audio_sync,
             studio_health,
             stream_summary,
+            studio_stats,
+            auto_configure,
+            get_video_settings,
+            set_video_settings,
+            save_stream_key,
+            load_stream_key,
             move_source,
             place_source,
             apply_template,
@@ -1118,6 +1215,10 @@ pub fn run() {
                     server: "rtmp://127.0.0.1:1935".to_string(),
                     key: "live".to_string(),
                     bitrate: 6000,
+                    encoder: "auto".to_string(),
+                    preset: "balanced".to_string(),
+                    audio_bitrate_kbps: 160,
+                    keyframe_interval_secs: 2,
                 }),
             });
             install_shortcuts(app.handle());

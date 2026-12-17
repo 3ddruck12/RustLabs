@@ -92,3 +92,23 @@ fn xdg_user_dir(home: &std::path::Path, key: &str) -> Option<PathBuf> {
     }
     None
 }
+
+/// Canvas/output video settings persisted between launches.
+pub fn video_settings() -> crate::types::VideoSettings {
+    let path = data_dir().join("video-settings.json");
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .map(crate::types::VideoSettings::normalized)
+        .unwrap_or_default()
+}
+
+/// Persist video settings for the next launch. OBS applies them at startup.
+pub fn save_video_settings(settings: crate::types::VideoSettings) -> std::io::Result<()> {
+    let settings = settings.normalized();
+    let directory = data_dir();
+    std::fs::create_dir_all(&directory)?;
+    let json = serde_json::to_string_pretty(&settings)
+        .map_err(|err| std::io::Error::other(err.to_string()))?;
+    std::fs::write(directory.join("video-settings.json"), json)
+}

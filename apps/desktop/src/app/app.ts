@@ -235,6 +235,40 @@ interface VirtualCameraDevice {
   name: string;
 }
 
+interface VideoSettings {
+  width: number;
+  height: number;
+  fps: number;
+}
+
+interface OutputConfig {
+  encoder: string;
+  preset: string;
+  videoBitrateKbps: number;
+  audioBitrateKbps: number;
+  keyframeIntervalSecs: number;
+}
+
+interface AutoConfig {
+  encoder: string;
+  preset: string;
+  videoBitrateKbps: number;
+  audioBitrateKbps: number;
+  keyframeIntervalSecs: number;
+}
+
+interface StatsSnapshot {
+  fps: number;
+  cpuPercent: number;
+  bitrateKbps: number;
+  renderLagFrames: number;
+  totalFrames: number;
+  droppedFrames: number;
+  outputFrames: number;
+  streaming: boolean;
+  recording: boolean;
+}
+
 interface ThemeSummary {
   name: string;
   description: string;
@@ -354,6 +388,19 @@ export class App {
   protected readonly server = signal('rtmp://127.0.0.1:1935');
   protected readonly streamKey = signal('live');
   protected readonly bitrate = signal(6000);
+  protected readonly streamEncoder = signal(readSetting('rustlabs.streamEncoder') || 'auto');
+  protected readonly streamPreset = signal(readSetting('rustlabs.streamPreset') || 'balanced');
+  protected readonly streamAudioBitrate = signal(Number(readSetting('rustlabs.streamAudioBitrate')) || 160);
+  protected readonly keyframeInterval = signal(Number(readSetting('rustlabs.keyframeInterval')) || 2);
+  protected readonly recordEncoder = signal(readSetting('rustlabs.recordEncoder') || 'auto');
+  protected readonly recordPreset = signal(readSetting('rustlabs.recordPreset') || 'balanced');
+  protected readonly recordBitrate = signal(Number(readSetting('rustlabs.recordBitrate')) || 6000);
+  protected readonly recordAudioBitrate = signal(Number(readSetting('rustlabs.recordAudioBitrate')) || 160);
+  protected readonly videoWidth = signal(1920);
+  protected readonly videoHeight = signal(1080);
+  protected readonly videoFps = signal(60);
+  protected readonly stats = signal<StatsSnapshot | null>(null);
+  protected readonly statsOpen = signal(false);
   protected readonly inspector = signal<SourceInspector | null>(null);
   protected readonly filterChoice = signal('');
   protected readonly filterNote = signal('');
@@ -1706,11 +1753,125 @@ export class App {
     );
   }
 
+  private loadStreamKey(): void {
+    invoke<string | null>('load_stream_key')
+      .then((key) => {
+        if (key) {
+          this.streamKey.set(key);
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  private loadVideoSettings(): void {
+    invoke<VideoSettings>('get_video_settings')
+      .then((settings) => {
+        this.videoWidth.set(settings.width);
+        this.videoHeight.set(settings.height);
+        this.videoFps.set(settings.fps);
+      })
+      .catch(() => undefined);
+  }
+
+  protected saveVideoSettings(): void {
+    invoke<VideoSettings>('set_video_settings', {
+      settings: {
+        width: this.videoWidth(),
+        height: this.videoHeight(),
+        fps: this.videoFps(),
+      },
+    })
+      .then((settings) => {
+        this.videoWidth.set(settings.width);
+        this.videoHeight.set(settings.height);
+        this.videoFps.set(settings.fps);
+        this.note('Video settings saved; restart RustLabs to apply');
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected autoConfigure(): void {
+    invoke<AutoConfig>('auto_configure')
+      .then((config) => {
+        this.setStreamEncoder(config.encoder);
+        this.setStreamPreset(config.preset);
+        this.setStreamBitrate(config.videoBitrateKbps);
+        this.setStreamAudioBitrate(config.audioBitrateKbps);
+        this.setKeyframeInterval(config.keyframeIntervalSecs);
+        this.note('Encoder and bitrate configured automatically');
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected setStreamEncoder(value: string): void {
+    this.streamEncoder.set(value);
+    writeSetting('rustlabs.streamEncoder', value);
+  }
+
+  protected setStreamPreset(value: string): void {
+    this.streamPreset.set(value);
+    writeSetting('rustlabs.streamPreset', value);
+  }
+
+  protected setStreamBitrate(value: number): void {
+    this.bitrate.set(value);
+  }
+
+  protected setStreamAudioBitrate(value: number): void {
+    this.streamAudioBitrate.set(value);
+    writeSetting('rustlabs.streamAudioBitrate', String(value));
+  }
+
+  protected setKeyframeInterval(value: number): void {
+    this.keyframeInterval.set(value);
+    writeSetting('rustlabs.keyframeInterval', String(value));
+  }
+
+  protected setRecordEncoder(value: string): void {
+    this.recordEncoder.set(value);
+    writeSetting('rustlabs.recordEncoder', value);
+  }
+
+  protected setRecordPreset(value: string): void {
+    this.recordPreset.set(value);
+    writeSetting('rustlabs.recordPreset', value);
+  }
+
+  protected setRecordBitrate(value: number): void {
+    this.recordBitrate.set(value);
+    writeSetting('rustlabs.recordBitrate', String(value));
+  }
+
+  protected setRecordAudioBitrate(value: number): void {
+    this.recordAudioBitrate.set(value);
+    writeSetting('rustlabs.recordAudioBitrate', String(value));
+  }
+
+  private pollStats(): void {
+    invoke<StatsSnapshot>('studio_stats')
+      .then((stats) => this.stats.set(stats))
+      .catch(() => undefined);
+  }
+
+  protected formatBitrate(kbps: number): string {
+    return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`;
+  }
+
   protected toggleRecord(): void {
-    const command = this.recording() ? 'stop_recording' : 'start_recording';
-    invoke<string | null>(command)
+    const call = this.recording()
+      ? invoke<null>('stop_recording')
+      : invoke<string | null>('start_recording', {
+          config: {
+            encoder: this.recordEncoder(),
+            preset: this.recordPreset(),
+            videoBitrateKbps: this.recordBitrate(),
+            audioBitrateKbps: this.recordAudioBitrate(),
+            keyframeIntervalSecs: this.keyframeInterval(),
+          },
+        });
+    call
       .then((path) => {
-        if (path) {
+        if (typeof path === 'string') {
           this.status.set(`Recording to ${path}`);
         }
         return this.refresh();
@@ -1732,6 +1893,10 @@ export class App {
           server: this.server(),
           key: this.streamKey(),
           bitrate: this.bitrate(),
+          encoder: this.streamEncoder(),
+          preset: this.streamPreset(),
+          audioBitrateKbps: this.streamAudioBitrate(),
+          keyframeIntervalSecs: this.keyframeInterval(),
         });
     call
       .then(() => {

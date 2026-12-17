@@ -743,6 +743,7 @@
     }
     <p class="hint">{{ streaming() ? healthLine() : '' }}</p>
     <div class="go">
+      <button type="button" class="text-btn" (click)="statsOpen.set(!statsOpen())">{{ 'Stats' | t }}</button>
       <button type="button" class="text-btn" (click)="testWidgets()">{{ 'Test widgets' | t }}</button>
       <button type="button" class="record" [class.on]="recording()" (click)="toggleRecord()" [attr.aria-label]="recording() ? 'Stop recording' : 'Start recording'">
         <i></i>
@@ -814,12 +815,67 @@
         } @else if (settingsSection() === 'Stream') {
           <label>{{ 'Server' | t }} <input [value]="server()" (input)="server.set($any($event.target).value)" spellcheck="false" /></label>
           <label>{{ 'Stream key' | t }} <input type="password" [value]="streamKey()" (input)="streamKey.set($any($event.target).value)" /></label>
-          <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="bitrate()" (input)="bitrate.set(numberValue($event))" /></label>
+          <label>{{ 'Video encoder' | t }}
+            <select [value]="streamEncoder()" (change)="setStreamEncoder(textValue($event))">
+              <option value="auto">{{ 'Auto (hardware preferred)' | t }}</option>
+              <option value="x264">x264</option>
+              <option value="nvenc">NVENC</option>
+            </select>
+          </label>
+          <label>{{ 'Encoder preset' | t }}
+            <select [value]="streamPreset()" (change)="setStreamPreset(textValue($event))">
+              <option value="speed">{{ 'Speed' | t }}</option>
+              <option value="balanced">{{ 'Balanced' | t }}</option>
+              <option value="quality">{{ 'Quality' | t }}</option>
+              <option value="ultrafast">ultrafast</option>
+              <option value="veryfast">veryfast</option>
+              <option value="faster">faster</option>
+              <option value="fast">fast</option>
+              <option value="medium">medium</option>
+              <option value="slow">slow</option>
+            </select>
+          </label>
+          <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="bitrate()" (change)="setStreamBitrate(numberValue($event))" /></label>
+          <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="streamAudioBitrate()" (change)="setStreamAudioBitrate(numberValue($event))" /></label>
+          <label>{{ 'Keyframe interval (s)' | t }} <input type="number" min="1" max="10" [value]="keyframeInterval()" (change)="setKeyframeInterval(numberValue($event))" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="autoConfigure()">{{ 'Auto-configure' | t }}</button>
+          </div>
         } @else if (settingsSection() === 'Output') {
           <p class="hint">{{ 'Recordings go to the Videos folder. Replay buffer is not running.' | t }}</p>
+          <label>{{ 'Recording encoder' | t }}
+            <select [value]="recordEncoder()" (change)="setRecordEncoder(textValue($event))">
+              <option value="auto">{{ 'Auto (hardware preferred)' | t }}</option>
+              <option value="x264">x264</option>
+              <option value="nvenc">NVENC</option>
+            </select>
+          </label>
+          <label>{{ 'Encoder preset' | t }}
+            <select [value]="recordPreset()" (change)="setRecordPreset(textValue($event))">
+              <option value="speed">{{ 'Speed' | t }}</option>
+              <option value="balanced">{{ 'Balanced' | t }}</option>
+              <option value="quality">{{ 'Quality' | t }}</option>
+              <option value="ultrafast">ultrafast</option>
+              <option value="veryfast">veryfast</option>
+              <option value="faster">faster</option>
+              <option value="fast">fast</option>
+              <option value="medium">medium</option>
+              <option value="slow">slow</option>
+            </select>
+          </label>
+          <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="recordBitrate()" (change)="setRecordBitrate(numberValue($event))" /></label>
+          <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="recordAudioBitrate()" (change)="setRecordAudioBitrate(numberValue($event))" /></label>
           <label>{{ 'Replay duration' | t }} <input type="number" min="5" max="120" [value]="replaySeconds()" (change)="replaySeconds.set(numberValue($event))" /></label>
         } @else if (settingsSection() === 'Video') {
-          <p class="hint">{{ 'Canvas is 1920×1080 at 60 fps. Hardware encoding is used when the GPU provides it.' | t }}</p>
+          <div class="video-grid">
+            <label>{{ 'Width' | t }} <input type="number" min="640" max="3840" step="2" [value]="videoWidth()" (input)="videoWidth.set(numberValue($event))" /></label>
+            <label>{{ 'Height' | t }} <input type="number" min="360" max="2160" step="2" [value]="videoHeight()" (input)="videoHeight.set(numberValue($event))" /></label>
+            <label>{{ 'FPS' | t }} <input type="number" min="15" max="120" [value]="videoFps()" (input)="videoFps.set(numberValue($event))" /></label>
+          </div>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="saveVideoSettings()">{{ 'Save video settings' | t }}</button>
+          </div>
+          <p class="hint">{{ 'Resolution and FPS apply after restarting RustLabs.' | t }}</p>
           <label>{{ 'Scene transition' | t }}
             <select [value]="transitionKind()" (change)="setTransitionKind(textValue($event))">
               <option value="cut">{{ 'Cut' | t }}</option>
@@ -907,6 +963,32 @@
         <button type="button" class="text-btn" (click)="restartApp()">{{ 'Restart RustLabs' | t }}</button>
         <button type="button" class="text-btn" (click)="dismissCrashReport()">{{ 'Dismiss' | t }}</button>
       </div>
+    </div>
+  </div>
+}
+
+@if (statsOpen()) {
+  <div class="modal" (click)="statsOpen.set(false)">
+    <div class="stats-card" (click)="$event.stopPropagation()">
+      <div class="pane-head">
+        <h2>{{ 'Stream stats' | t }}</h2>
+        <button type="button" class="icon-btn" (click)="statsOpen.set(false)" [attr.aria-label]="'Close' | t">
+          <svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z" /></svg>
+        </button>
+      </div>
+      @if (stats(); as info) {
+        <dl class="summary-grid">
+          <dt>{{ 'FPS' | t }}</dt><dd>{{ info.fps.toFixed(1) }}</dd>
+          <dt>{{ 'CPU' | t }}</dt><dd>{{ info.cpuPercent.toFixed(1) }}%</dd>
+          <dt>{{ 'Bitrate' | t }}</dt><dd>{{ formatBitrate(info.bitrateKbps) }}</dd>
+          <dt>{{ 'Render lag' | t }}</dt><dd>{{ info.renderLagFrames }} / {{ info.totalFrames }}</dd>
+          <dt>{{ 'Dropped frames' | t }}</dt><dd>{{ info.droppedFrames }}</dd>
+          <dt>{{ 'Output frames' | t }}</dt><dd>{{ info.outputFrames }}</dd>
+          <dt>{{ 'Status' | t }}</dt><dd>{{ info.streaming ? ('Live output' | t) : ('Offline' | t) }}{{ info.recording ? ' · ' + ('Recording' | t) : '' }}</dd>
+        </dl>
+      } @else {
+        <p class="hint">{{ 'Waiting for stats…' | t }}</p>
+      }
     </div>
   </div>
 }

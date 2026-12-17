@@ -168,17 +168,18 @@ PLAN.md
 ## Phase 3 — Output: stream, record, replay
 
 - [x] Settings: bitrate and output settings, with hardware encoder selection in the runtime
-- [ ] Settings UI for encoder, keyframe interval, preset, resolution/FPS and audio bitrate
+- [x] Settings UI for encoder, keyframe interval, preset, resolution/FPS and audio bitrate (resolution/FPS applies on restart)
 - [x] Custom RTMP target with server and stream key
-- [ ] OS keychain storage for the stream key
+- [x] OS keychain storage for the stream key
 - [ ] RTMPS and SRT targets
 - [x] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
 - [x] Recording to MP4
 - [ ] MKV recording with remux-to-MP4 on stop and a separate recording encoder
 - [ ] Replay buffer with a hotkey to save
 - [x] Live timer, uptime and dropped frames in the footer
-- [ ] Stats dock with FPS, CPU, bitrate and render lag
-- [ ] "Auto-configure" wizard: bandwidth test plus encoder selection
+- [x] Stats dock with FPS, CPU, bitrate and render lag
+- [x] Auto-configure: encoder and bitrate selection from runtime capabilities and canvas size
+- [ ] Bandwidth test for upload speed inside the auto-configure wizard
 
 **Exit criteria:** a 2-hour 1080p60 NVENC stream to Twitch runs with no dropped frames caused by the app. Recording in parallel works. Phase 0 perf targets are met or the gaps are documented.
 
@@ -314,3 +315,5 @@ _Agents: append entries here as `YYYY-MM-DD — decision — reason`._
 2026-12-13 — Version 0.2.0 groups the Linux desktop, German UI, universal design-token and timer work, countdown, timer overlay, and the MCP authoring server. The previous 0.1.0 release stays as the initial Windows-only build. The tag must match `tauri.conf.json` and is created only after the release workflow is green.
 
 2026-12-13 — Reviewed DevGnott/slobsLinux#1 (Streamlabs Desktop on Linux). Confirmations: X11/XWayland is the practical preview path; PipeWire screen/window sources are advertised for both X11 and Wayland, so an X11 preview can coexist with native Wayland capture; `libobs-opengl` must be the Linux graphics module; keep libobs isolated from `/usr/local` so distro OBS plugins are not mixed in; fontconfig supplies text-source fonts. Adopted into the plan: explicit PipeWire capture sources on Linux, the source-type mapping for OBS imports, and a later v4l2loopback virtual camera. Their build lacks browser sources/CEF and global hotkeys; RustLabs already bundles obs-browser/CEF and does not implement global hotkeys yet. Their preview is an X11 child window; ours is an owned popup, but the X11 constraint is the same.
+
+2026-12-17 — Related project noted from upstream issue #3: [OBS-Studio-Rust](https://github.com/obs-rust/obs-studio) keeps the `libobs` C ABI while migrating OBS internals to Rust. RustLabs stays on the pinned OBS 32.1.0 runtime for now; the project is tracked in README as related work rather than adopted as a dependency.

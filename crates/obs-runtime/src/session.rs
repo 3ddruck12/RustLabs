@@ -40,10 +40,10 @@ use crate::error::{engine, humanize, RuntimeError};
 use crate::logger::TracingObsLogger;
 use crate::platform;
 use crate::types::{
-    AppliedFilter, AudioChannel, AudioLevel, CapabilitiesSnapshot, EncoderInfo, FieldOption,
-    FilterChoice, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig, SourceField,
-    SourceInspector, SourceTransform, StreamSettings, StreamSummary, StudioHealth, StudioSnapshot,
-    StudioSource, VideoEncoderChoice,
+    AppliedFilter, AudioChannel, AudioLevel, AutoConfig, CapabilitiesSnapshot, EncoderInfo,
+    FieldOption, FilterChoice, GameWindow, OutputConfig, PreviewFrame, RecordingInfo,
+    RuntimeConfig, SourceField, SourceInspector, SourceTransform, StatsSnapshot, StreamSettings,
+    StreamSummary, StudioHealth, StudioSnapshot, StudioSource, VideoEncoderChoice,
 };
 
 #[derive(Clone)]
@@ -128,13 +128,17 @@ pub(crate) struct Session {
     last_recording_path: Option<PathBuf>,
     recording: Option<ManagedSimpleOutput>,
     stream: Option<ObsOutputRef>,
+    stream_total_bytes: u64,
     stream_started_at: Option<std::time::SystemTime>,
+    bitrate_sample: Option<(std::time::Instant, u64)>,
+    system: Option<sysinfo::System>,
     last_stream_summary: Option<StreamSummary>,
     fade_transition: Option<ObsSourceRef>,
     stinger_transition: Option<ObsSourceRef>,
     context: ObsContext,
     canvas_width: u32,
     canvas_height: u32,
+    canvas_fps: u32,
     detached_filters: HashSet<(String, String)>,
 }
 
@@ -228,13 +232,17 @@ impl Session {
             last_recording_path: None,
             recording: None,
             stream: None,
+            stream_total_bytes: 0,
             stream_started_at: None,
+            bitrate_sample: None,
+            system: sysinfo::System::new().ok(),
             last_stream_summary: None,
             fade_transition: None,
             stinger_transition: None,
             context,
             canvas_width: config.width,
             canvas_height: config.height,
+            canvas_fps: config.fps,
             detached_filters: HashSet::new(),
         })
     }
@@ -268,6 +276,103 @@ impl Session {
         })
     }
 
+    pub(crate) fn auto_configure(&mut self) -> Result<AutoConfig, RuntimeError> {
+        let capabilities = self.capabilities()?;
+        let encoder = match capabilities.preferred_h264.as_deref() {
+            Some(id) if id.to_ascii_lowercase().contains("nvenc") => "nvenc",
+            Some(_) => "auto",
+            None => "x264",
+        };
+        let height = self.canvas_height.max(360);
+        let fps = self.canvas_fps.max(15);
+        let video_bitrate_kbps = match (height, fps) {
+            (h, f) if h >= 1080 && f >= 50 => 6000,
+            (h, f) if h >= 1080 && f >= 25 => 4500,
+            (h, f) if h >= 720 && f >= 50 => 4500,
+            (h, _) if h >= 720 => 3000,
+            _ => 2500,
+        };
+        Ok(AutoConfig {
+            encoder: encoder.to_string(),
+            preset: if encoder == "x264" {
+                "veryfast".to_string()
+            } else {
+                "balanced".to_string()
+            },
+            video_bitrate_kbps,
+            audio_bitrate_kbps: 160,
+            keyframe_interval_secs: 2,
+        })
+    }
+
+    pub(crate) fn stats(&mut self) -> Result<StatsSnapshot, RuntimeError> {
+        let (fps, lagged, total_frames) = unsafe {
+            (
+                libobs::obs_get_active_fps(),
+                libobs::obs_get_lagged_frames(),
+                libobs::obs_get_total_frames(),
+            )
+        };
+        let (streaming, dropped_frames, output_frames) = if let Some(stream) = &self.stream {
+            let status = stream.status_snapshot().map_err(engine)?;
+            (
+                true,
+                status.dropped_network_frames.value().copied().unwrap_or(0),
+                status.total_output_frames,
+            )
+        } else {
+            (false, 0, 0)
+        };
+        let total_bytes = if self.stream.is_some() {
+            self.stream
+                .as_ref()
+                .and_then(|stream| stream.status_snapshot().ok())
+                .and_then(|status| status.total_bytes.value().copied())
+                .unwrap_or(self.stream_total_bytes)
+        } else {
+            0
+        };
+        self.stream_total_bytes = total_bytes;
+        let now = std::time::Instant::now();
+        let mut bitrate_kbps = 0.0;
+        if let Some((previous_time, previous_bytes)) = self.bitrate_sample {
+            let elapsed = now.duration_since(previous_time).as_secs_f64();
+            if elapsed >= 0.25 {
+                bitrate_kbps =
+                    total_bytes.saturating_sub(previous_bytes) as f64 * 8.0 / elapsed / 1000.0;
+                self.bitrate_sample = Some((now, total_bytes));
+            } else {
+                bitrate_kbps = 0.0;
+            }
+        } else {
+            self.bitrate_sample = Some((now, total_bytes));
+        }
+        if self.stream.is_none() {
+            self.bitrate_sample = None;
+        }
+        let pid = sysinfo::Pid::from_u32(std::process::id());
+        let cpu_percent = if let Some(system) = self.system.as_mut() {
+            system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
+            system
+                .process(pid)
+                .map(|process| process.cpu_usage() as f64)
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        Ok(StatsSnapshot {
+            fps,
+            cpu_percent,
+            bitrate_kbps: bitrate_kbps.max(0.0),
+            render_lag_frames: lagged as u64,
+            total_frames: total_frames as u64,
+            dropped_frames,
+            output_frames,
+            streaming,
+            recording: self.recording.is_some(),
+        })
+    }
+
     pub(crate) fn game_windows(&self) -> Result<Vec<GameWindow>, RuntimeError> {
         let windows = platform::capture_windows(true)?;
         Ok(windows
@@ -286,8 +391,20 @@ impl Session {
         path: &Path,
         encoder: VideoEncoderChoice,
     ) -> Result<RecordingInfo, RuntimeError> {
+        let config = OutputConfig {
+            encoder: encoder_name(encoder).to_string(),
+            ..OutputConfig::default()
+        };
+        self.start_display_recording_with(path, &config)
+    }
+
+    pub(crate) fn start_display_recording_with(
+        &mut self,
+        path: &Path,
+        config: &OutputConfig,
+    ) -> Result<RecordingInfo, RuntimeError> {
         self.ensure_display_scene()?;
-        self.start_recording(path, encoder, "display-record")
+        self.start_recording(path, config, "display-record")
     }
 
     pub(crate) fn start_browser_recording(
@@ -320,7 +437,11 @@ impl Session {
             .map_err(engine)?;
         let item = scene.add(source).map_err(engine)?;
         item.fit_source_to_screen().map_err(engine)?;
-        self.start_recording(path, encoder, "browser-record")
+        let config = OutputConfig {
+            encoder: encoder_name(encoder).to_string(),
+            ..OutputConfig::default()
+        };
+        self.start_recording(path, &config, "browser-record")
     }
 
     pub(crate) fn start_game_recording(
@@ -339,7 +460,11 @@ impl Session {
             &matched,
             true,
         )?;
-        self.start_recording(path, encoder, "game-record")
+        let config = OutputConfig {
+            encoder: encoder_name(encoder).to_string(),
+            ..OutputConfig::default()
+        };
+        self.start_recording(path, &config, "game-record")
     }
 
     pub(crate) fn stop_recording(&mut self) -> Result<(), RuntimeError> {
@@ -362,15 +487,23 @@ impl Session {
             .context
             .simple_rtmp_stream("rustlabs-stream", settings.server, settings.key)
             .video_bitrate(settings.video_bitrate_kbps)
-            .audio_bitrate(160)
+            .audio_bitrate(settings.audio_bitrate_kbps)
             .prefer_hardware_video(settings.prefer_hardware)
             .build()
             .map_err(engine)?;
+        apply_keyframe_interval(&output, settings.keyframe_interval_secs)?;
         output.start().map_err(engine)?;
         self.stream = Some(output);
+        self.stream_total_bytes = 0;
+        self.bitrate_sample = None;
         self.stream_started_at = Some(std::time::SystemTime::now());
         self.last_stream_summary = None;
-        tracing::info!(server = settings.server, "stream started");
+        tracing::info!(
+            server = settings.server,
+            encoder = ?settings.encoder,
+            preset = settings.preset,
+            "stream started"
+        );
         Ok(())
     }
 
@@ -2279,13 +2412,20 @@ impl Session {
     }
 
     pub(crate) fn start_studio_recording(&mut self) -> Result<RecordingInfo, RuntimeError> {
+        self.start_studio_recording_with(&OutputConfig::default())
+    }
+
+    pub(crate) fn start_studio_recording_with(
+        &mut self,
+        config: &OutputConfig,
+    ) -> Result<RecordingInfo, RuntimeError> {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_secs())
             .unwrap_or(0);
         let directory = crate::paths::videos_dir();
         let path = directory.join(format!("rustlabs-{stamp}.mp4"));
-        let info = self.start_display_recording(&path, VideoEncoderChoice::Auto)?;
+        let info = self.start_display_recording_with(&path, config)?;
         self.last_recording_path = Some(info.path.clone());
         Ok(info)
     }
@@ -2293,7 +2433,7 @@ impl Session {
     fn start_recording(
         &mut self,
         path: &Path,
-        encoder: VideoEncoderChoice,
+        config: &OutputConfig,
         name: &str,
     ) -> Result<RecordingInfo, RuntimeError> {
         if self.recording.is_some() {
@@ -2306,20 +2446,22 @@ impl Session {
             })?;
         }
         let path_string = absolute.to_string_lossy().to_string();
+        let config = config.normalized();
         let mut builder = self
             .context
             .simple_output_builder(name, ObsPath::new(&path_string))
-            .video_bitrate(6_000)
-            .audio_bitrate(160)
+            .video_bitrate(config.video_bitrate_kbps)
+            .audio_bitrate(config.audio_bitrate_kbps)
             .format(OutputFormat::Mpeg4);
-        builder = match encoder {
-            VideoEncoderChoice::X264 => builder.x264_encoder(X264Preset::VeryFast),
+        builder = match encoder_choice(&config.encoder) {
+            VideoEncoderChoice::X264 => builder.x264_encoder(x264_preset(&config.preset)),
             VideoEncoderChoice::Nvenc => {
-                builder.hardware_encoder(HardwareCodec::H264, HardwarePreset::Balanced)
+                builder.hardware_encoder(HardwareCodec::H264, hardware_preset(&config.preset))
             }
             VideoEncoderChoice::Auto => builder.auto_video_encoder(HardwareCodec::H264),
         };
         let mut recording = builder.build_managed().map_err(engine)?;
+        apply_keyframe_interval(recording.output(), config.keyframe_interval_secs)?;
         let video_encoder_id = recording.report().video_encoder_plugin_id.clone();
         recording.start().map_err(engine)?;
         tracing::info!(
@@ -3507,6 +3649,59 @@ fn aligned_position(left: f32, top: f32, width: f32, height: f32, alignment: u32
         _ => top + height * 0.5,
     };
     (x, y)
+}
+
+fn encoder_choice(encoder: &str) -> VideoEncoderChoice {
+    match encoder.to_ascii_lowercase().as_str() {
+        "x264" => VideoEncoderChoice::X264,
+        "nvenc" => VideoEncoderChoice::Nvenc,
+        _ => VideoEncoderChoice::Auto,
+    }
+}
+
+fn encoder_name(encoder: VideoEncoderChoice) -> &'static str {
+    match encoder {
+        VideoEncoderChoice::X264 => "x264",
+        VideoEncoderChoice::Nvenc => "nvenc",
+        VideoEncoderChoice::Auto => "auto",
+    }
+}
+
+fn x264_preset(name: &str) -> X264Preset {
+    match name.to_ascii_lowercase().as_str() {
+        "ultrafast" => X264Preset::UltraFast,
+        "superfast" => X264Preset::SuperFast,
+        "faster" => X264Preset::Faster,
+        "fast" => X264Preset::Fast,
+        "medium" => X264Preset::Medium,
+        "slow" => X264Preset::Slow,
+        "slower" => X264Preset::Slower,
+        _ => X264Preset::VeryFast,
+    }
+}
+
+fn hardware_preset(name: &str) -> HardwarePreset {
+    match name.to_ascii_lowercase().as_str() {
+        "speed" => HardwarePreset::Speed,
+        "quality" => HardwarePreset::Quality,
+        _ => HardwarePreset::Balanced,
+    }
+}
+
+fn apply_keyframe_interval(output: &ObsOutputRef, seconds: u32) -> Result<(), RuntimeError> {
+    let Some(encoder) = output.attached_video_encoder().map_err(engine)? else {
+        return Ok(());
+    };
+    let mut settings = encoder
+        .settings()
+        .map_err(engine)?
+        .to_mutable()
+        .map_err(engine)?;
+    settings
+        .set_int("keyint_sec", i64::from(seconds.clamp(1, 10)))
+        .map_err(engine)?;
+    encoder.update_settings(settings).map_err(engine)?;
+    Ok(())
 }
 
 fn scaled_axis(origin: f32, start: f32, next: f32) -> f32 {

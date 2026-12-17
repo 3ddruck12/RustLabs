@@ -18,6 +18,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+keyring = "4"
 obs-runtime = { path = "../../../crates/obs-runtime", features = ["specta"] }
 rustlabs-design = { path = "../../../crates/rustlabs-design", features = ["specta"] }
 serde = { workspace = true }

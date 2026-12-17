@@ -2133,3 +2133,18 @@ button:disabled { opacity: 0.4; }
   font-size: 11px;
   text-align: center;
 }
+
+.stats-card {
+  width: min(460px, calc(100% - 48px));
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: #102430;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}

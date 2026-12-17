@@ -9,9 +9,9 @@ use std::time::Duration;
 use crate::error::RuntimeError;
 use crate::session::Session;
 use crate::types::{
-    AudioLevel, CapabilitiesSnapshot, GameWindow, PreviewFrame, RecordingInfo, RuntimeConfig,
-    SourceInspector, SourceTransform, StreamSettings, StreamSummary, StudioHealth, StudioSnapshot,
-    VideoEncoderChoice,
+    AudioLevel, AutoConfig, CapabilitiesSnapshot, GameWindow, OutputConfig, PreviewFrame,
+    RecordingInfo, RuntimeConfig, SourceInspector, SourceTransform, StatsSnapshot, StreamSettings,
+    StreamSummary, StudioHealth, StudioSnapshot, VideoEncoderChoice,
 };
 
 enum WorkerMsg {
@@ -135,13 +135,21 @@ impl ObsRuntime {
         let server = settings.server.to_string();
         let key = settings.key.to_string();
         let video_bitrate_kbps = settings.video_bitrate_kbps;
+        let audio_bitrate_kbps = settings.audio_bitrate_kbps;
         let prefer_hardware = settings.prefer_hardware;
+        let encoder = settings.encoder;
+        let preset = settings.preset.to_string();
+        let keyframe_interval_secs = settings.keyframe_interval_secs;
         self.call(Duration::from_secs(30), move |session| {
             session.start_stream(StreamSettings {
                 server: &server,
                 key: &key,
                 video_bitrate_kbps,
+                audio_bitrate_kbps,
                 prefer_hardware,
+                encoder,
+                preset: &preset,
+                keyframe_interval_secs,
             })
         })
     }
@@ -390,6 +398,24 @@ impl ObsRuntime {
         self.call(Duration::from_secs(30), |session| {
             session.start_studio_recording()
         })
+    }
+
+    pub fn start_studio_recording_with(
+        &self,
+        config: &OutputConfig,
+    ) -> Result<RecordingInfo, RuntimeError> {
+        let config = config.normalized();
+        self.call(Duration::from_secs(30), move |session| {
+            session.start_studio_recording_with(&config)
+        })
+    }
+
+    pub fn auto_configure(&self) -> Result<AutoConfig, RuntimeError> {
+        self.call(Duration::from_secs(5), |session| session.auto_configure())
+    }
+
+    pub fn stats(&self) -> Result<StatsSnapshot, RuntimeError> {
+        self.call(Duration::from_secs(2), |session| session.stats())
     }
 
     pub fn stop_stream(&self) -> Result<(), RuntimeError> {

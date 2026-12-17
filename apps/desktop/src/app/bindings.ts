@@ -21,9 +21,9 @@ export const commands = {
 	setOverlayUrl: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_overlay_url", { url }, options),
 	studioSnapshot: (options?: InvokeOptions) => __TAURI_INVOKE<StudioSnapshot_Serialize>("studio_snapshot", undefined, options),
 	setSourceVisible: (name: string, visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_source_visible", { name, visible }, options),
-	startRecording: (options?: InvokeOptions) => __TAURI_INVOKE<string>("start_recording", undefined, options),
+	startRecording: (config: OutputConfig | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("start_recording", { config }, options),
 	stopRecording: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_recording", undefined, options),
-	startStream: (server: string, key: string, bitrate: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_stream", { server, key, bitrate }, options),
+	startStream: (server: string, key: string, bitrate: number, encoder: string | null, preset: string | null, audioBitrateKbps: number | null, keyframeIntervalSecs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_stream", { server, key, bitrate, encoder, preset, audioBitrateKbps, keyframeIntervalSecs }, options),
 	stopStream: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_stream", undefined, options),
 	createScene: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_scene", { name }, options),
 	switchScene: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_scene", { name }, options),
@@ -49,6 +49,12 @@ export const commands = {
 	setAudioSync: (name: string, syncMs: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_audio_sync", { name, syncMs }, options),
 	studioHealth: (options?: InvokeOptions) => __TAURI_INVOKE<StudioHealth_Serialize>("studio_health", undefined, options),
 	streamSummary: (options?: InvokeOptions) => __TAURI_INVOKE<StreamSummary_Serialize | null>("stream_summary", undefined, options),
+	studioStats: (options?: InvokeOptions) => __TAURI_INVOKE<StatsSnapshot>("studio_stats", undefined, options),
+	autoConfigure: (options?: InvokeOptions) => __TAURI_INVOKE<AutoConfig>("auto_configure", undefined, options),
+	getVideoSettings: (options?: InvokeOptions) => __TAURI_INVOKE<VideoSettings>("get_video_settings", undefined, options),
+	setVideoSettings: (settings: VideoSettings, options?: InvokeOptions) => __TAURI_INVOKE<VideoSettings>("set_video_settings", { settings }, options),
+	saveStreamKey: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_stream_key", { key }, options),
+	loadStreamKey: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("load_stream_key", undefined, options),
 	moveSource: (name: string, direction: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_source", { name, direction }, options),
 	placeSource: (name: string, placement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("place_source", { name, placement }, options),
 	applyTemplate: (template: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("apply_template", { template }, options),
@@ -135,6 +141,14 @@ export type AudioLevel = {
 	level: number | null,
 };
 
+export type AutoConfig = {
+	encoder: string,
+	preset: string,
+	videoBitrateKbps: number,
+	audioBitrateKbps: number,
+	keyframeIntervalSecs: number,
+};
+
 export type FieldOption = {
 	label: string,
 	value: string,
@@ -143,6 +157,16 @@ export type FieldOption = {
 export type FilterChoice = {
 	id: string,
 	label: string,
+};
+
+export type OutputConfig = {
+	/**  `auto`, `x264`, or `nvenc`. */
+	encoder: string,
+	/**  `speed`, `balanced`, `quality`, or an x264 preset name. */
+	preset: string,
+	videoBitrateKbps: number,
+	audioBitrateKbps: number,
+	keyframeIntervalSecs: number,
 };
 
 export type SourceField = SourceField_Serialize | SourceField_Deserialize;
@@ -202,6 +226,18 @@ export type SourceTransform = {
 	cropRight: number,
 	cropBottom: number,
 	locked: boolean,
+};
+
+export type StatsSnapshot = {
+	fps: number | null,
+	cpuPercent: number | null,
+	bitrateKbps: number | null,
+	renderLagFrames: number,
+	totalFrames: number,
+	droppedFrames: number,
+	outputFrames: number,
+	streaming: boolean,
+	recording: boolean,
 };
 
 export type StreamSummary = StreamSummary_Serialize | StreamSummary_Deserialize;
@@ -295,6 +331,12 @@ export type TimerSnapshot = {
 	remainingSeconds: number,
 	durationSeconds: number,
 	label: string,
+};
+
+export type VideoSettings = {
+	width: number,
+	height: number,
+	fps: number,
 };
 
 export type VirtualCameraDevice = {

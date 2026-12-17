@@ -177,6 +177,103 @@ pub struct StreamSummary {
 }
 
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoSettings {
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+}
+
+impl Default for VideoSettings {
+    fn default() -> Self {
+        Self {
+            width: 1920,
+            height: 1080,
+            fps: 60,
+        }
+    }
+}
+
+impl VideoSettings {
+    pub fn normalized(self) -> Self {
+        Self {
+            width: self.width.clamp(640, 3840) / 2 * 2,
+            height: self.height.clamp(360, 2160) / 2 * 2,
+            fps: self.fps.clamp(15, 120),
+        }
+    }
+}
+
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputConfig {
+    /// `auto`, `x264`, or `nvenc`.
+    pub encoder: String,
+    /// `speed`, `balanced`, `quality`, or an x264 preset name.
+    pub preset: String,
+    pub video_bitrate_kbps: u32,
+    pub audio_bitrate_kbps: u32,
+    pub keyframe_interval_secs: u32,
+}
+
+impl Default for OutputConfig {
+    fn default() -> Self {
+        Self {
+            encoder: "auto".to_string(),
+            preset: "balanced".to_string(),
+            video_bitrate_kbps: 6000,
+            audio_bitrate_kbps: 160,
+            keyframe_interval_secs: 2,
+        }
+    }
+}
+
+impl OutputConfig {
+    pub fn normalized(&self) -> Self {
+        let encoder = match self.encoder.to_ascii_lowercase().as_str() {
+            "x264" => "x264",
+            "nvenc" => "nvenc",
+            _ => "auto",
+        };
+        Self {
+            encoder: encoder.to_string(),
+            preset: self.preset.trim().to_ascii_lowercase(),
+            video_bitrate_kbps: self.video_bitrate_kbps.clamp(500, 51_200),
+            audio_bitrate_kbps: self.audio_bitrate_kbps.clamp(64, 320),
+            keyframe_interval_secs: self.keyframe_interval_secs.clamp(1, 10),
+        }
+    }
+}
+
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoConfig {
+    pub encoder: String,
+    pub preset: String,
+    pub video_bitrate_kbps: u32,
+    pub audio_bitrate_kbps: u32,
+    pub keyframe_interval_secs: u32,
+}
+
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatsSnapshot {
+    pub fps: f64,
+    pub cpu_percent: f64,
+    pub bitrate_kbps: f64,
+    pub render_lag_frames: u64,
+    pub total_frames: u64,
+    pub dropped_frames: u64,
+    pub output_frames: u64,
+    pub streaming: bool,
+    pub recording: bool,
+}
+
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioSnapshot {
@@ -239,11 +336,12 @@ pub struct RuntimeConfig {
 
 impl Default for RuntimeConfig {
     fn default() -> Self {
+        let video = crate::paths::video_settings();
         let module_config_dir = crate::paths::data_dir().join("obs-modules");
         Self {
-            width: 1920,
-            height: 1080,
-            fps: 60,
+            width: video.width,
+            height: video.height,
+            fps: video.fps,
             module_config_dir,
         }
     }
@@ -254,5 +352,9 @@ pub struct StreamSettings<'a> {
     pub server: &'a str,
     pub key: &'a str,
     pub video_bitrate_kbps: u32,
+    pub audio_bitrate_kbps: u32,
     pub prefer_hardware: bool,
+    pub encoder: VideoEncoderChoice,
+    pub preset: &'a str,
+    pub keyframe_interval_secs: u32,
 }

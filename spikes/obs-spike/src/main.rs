@@ -97,7 +97,11 @@ fn main() -> anyhow::Result<()> {
                 server: &server,
                 key: &key,
                 video_bitrate_kbps: 4_500,
+                audio_bitrate_kbps: 160,
                 prefer_hardware: false,
+                encoder: obs_runtime::VideoEncoderChoice::X264,
+                preset: "veryfast",
+                keyframe_interval_secs: 2,
             })?;
             let playback = format!("{server}/{key}");
             println!("Streaming to {playback} for {seconds}s");

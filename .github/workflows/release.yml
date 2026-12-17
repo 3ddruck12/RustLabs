@@ -168,11 +168,12 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.2 highlights:
-            - Scene groups with native OBS group/ungroup support.
-            - Scene rename and reorder, plus transform snapping to canvas edges and center.
-            - Cut, fade and stinger scene transitions.
-            - Global shortcuts for scenes 1-9, microphone mute, recording and streaming.
+            0.2.3 highlights:
+            - Stream and recording settings for encoder, preset, bitrate, audio bitrate, keyframe interval, and resolution/FPS.
+            - Stream key stored in the OS keychain.
+            - Stats panel with FPS, CPU, bitrate, render lag, and dropped frames.
+            - Auto-configure for encoder and bitrate selection.
+            - Scene groups, scene rename/reorder, transform snapping, stinger transitions, and global hotkeys.
             - PipeWire display and window sources on Linux.
             - OBS scene collection import with source mapping and a skipped-item report.
             - Read-only Twitch and YouTube chat dock.
@@ -180,6 +181,7 @@ jobs:
             - Stream summary with duration, dropped frames, output frames, and recording path.
             - Theme tokens for the timer, alerts, and docks.
             - Linux virtual camera through v4l2loopback.
+            - Related project note: OBS-Studio-Rust.
           files: |
             dist/windows/*.exe
             dist/linux/deb/*.deb
