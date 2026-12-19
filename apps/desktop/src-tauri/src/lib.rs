@@ -729,6 +729,37 @@ fn load_stream_key() -> Option<String> {
         .filter(|key| !key.is_empty())
 }
 
+#[derive(serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+struct BandwidthResult {
+    mbps: f64,
+    bytes: u64,
+    seconds: f64,
+}
+
+#[tauri::command]
+fn bandwidth_test(url: Option<String>, megabytes: Option<u32>) -> Result<BandwidthResult, String> {
+    let url = url
+        .filter(|url| !url.trim().is_empty())
+        .unwrap_or_else(|| "https://speed.cloudflare.com/__up".to_string());
+    let bytes = megabytes.unwrap_or(2).clamp(1, 10) as usize * 1024 * 1024;
+    let payload = vec![0u8; bytes];
+    let started = std::time::Instant::now();
+    let response = ureq::post(&url)
+        .header("Content-Type", "application/octet-stream")
+        .send(&payload)
+        .map_err(|err| format!("Upload test failed: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Upload test returned HTTP {}.", response.status()));
+    }
+    let seconds = started.elapsed().as_secs_f64().max(0.001);
+    Ok(BandwidthResult {
+        mbps: bytes as f64 * 8.0 / seconds / 1_000_000.0,
+        bytes: bytes as u64,
+        seconds,
+    })
+}
+
 #[tauri::command]
 fn set_overlay_url(state: State<AppState>, url: String) -> Result<(), String> {
     state
@@ -1059,6 +1090,7 @@ fn specta_builder() -> SpectaBuilder<tauri::Wry> {
             set_video_settings,
             save_stream_key,
             load_stream_key,
+            bandwidth_test,
             move_source,
             place_source,
             apply_template,
@@ -1150,6 +1182,7 @@ pub fn run() {
             set_video_settings,
             save_stream_key,
             load_stream_key,
+            bandwidth_test,
             move_source,
             place_source,
             apply_template,

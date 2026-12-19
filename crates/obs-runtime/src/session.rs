@@ -126,6 +126,8 @@ pub(crate) struct Session {
     undoing: bool,
     restoring: bool,
     last_recording_path: Option<PathBuf>,
+    recording_path: Option<PathBuf>,
+    recording_format: Option<String>,
     recording: Option<ManagedSimpleOutput>,
     stream: Option<ObsOutputRef>,
     stream_total_bytes: u64,
@@ -230,6 +232,8 @@ impl Session {
             undoing: false,
             restoring: false,
             last_recording_path: None,
+            recording_path: None,
+            recording_format: None,
             recording: None,
             stream: None,
             stream_total_bytes: 0,
@@ -472,6 +476,21 @@ impl Session {
             return Err(RuntimeError::message("There is no recording to stop."));
         };
         recording.stop().map_err(engine)?;
+        let path = self.recording_path.take();
+        let format = self.recording_format.take();
+        if let Some(path) = path {
+            if format.as_deref() == Some("mkv") {
+                if let Some(converted) = remux_to_mp4(&path) {
+                    self.last_recording_path = Some(converted);
+                    return Ok(());
+                }
+                tracing::warn!(
+                    path = %path.display(),
+                    "could not remux the MKV recording; keeping the MKV file"
+                );
+            }
+            self.last_recording_path = Some(path);
+        }
         Ok(())
     }
 
@@ -2424,7 +2443,12 @@ impl Session {
             .map(|duration| duration.as_secs())
             .unwrap_or(0);
         let directory = crate::paths::videos_dir();
-        let path = directory.join(format!("rustlabs-{stamp}.mp4"));
+        let extension = if config.normalized().format == "mkv" {
+            "mkv"
+        } else {
+            "mp4"
+        };
+        let path = directory.join(format!("rustlabs-{stamp}.{extension}"));
         let info = self.start_display_recording_with(&path, config)?;
         self.last_recording_path = Some(info.path.clone());
         Ok(info)
@@ -2452,7 +2476,7 @@ impl Session {
             .simple_output_builder(name, ObsPath::new(&path_string))
             .video_bitrate(config.video_bitrate_kbps)
             .audio_bitrate(config.audio_bitrate_kbps)
-            .format(OutputFormat::Mpeg4);
+            .format(output_format(&config.format));
         builder = match encoder_choice(&config.encoder) {
             VideoEncoderChoice::X264 => builder.x264_encoder(x264_preset(&config.preset)),
             VideoEncoderChoice::Nvenc => {
@@ -2470,6 +2494,9 @@ impl Session {
             "recording started"
         );
         self.recording = Some(recording);
+        self.recording_path = Some(absolute.clone());
+        self.recording_format = Some(config.format.clone());
+        self.last_recording_path = Some(absolute.clone());
         Ok(RecordingInfo {
             path: absolute,
             video_encoder_id,
@@ -3685,6 +3712,35 @@ fn hardware_preset(name: &str) -> HardwarePreset {
         "speed" => HardwarePreset::Speed,
         "quality" => HardwarePreset::Quality,
         _ => HardwarePreset::Balanced,
+    }
+}
+
+fn output_format(format: &str) -> OutputFormat {
+    match format {
+        "mkv" => OutputFormat::MatroskaVideo,
+        "hybrid" => OutputFormat::HybridMP4,
+        _ => OutputFormat::Mpeg4,
+    }
+}
+
+fn remux_to_mp4(input: &Path) -> Option<PathBuf> {
+    let output = input.with_extension("mp4");
+    if output == input {
+        return None;
+    }
+    let status = std::process::Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(input)
+        .args(["-c", "copy"])
+        .arg(&output)
+        .status()
+        .ok()?;
+    if status.success() && output.is_file() {
+        let _ = std::fs::remove_file(input);
+        Some(output)
+    } else {
+        let _ = std::fs::remove_file(&output);
+        None
     }
 }
 

@@ -213,6 +213,9 @@ pub struct OutputConfig {
     pub encoder: String,
     /// `speed`, `balanced`, `quality`, or an x264 preset name.
     pub preset: String,
+    /// `mp4`, `mkv`, or `hybrid`.
+    #[serde(default)]
+    pub format: String,
     pub video_bitrate_kbps: u32,
     pub audio_bitrate_kbps: u32,
     pub keyframe_interval_secs: u32,
@@ -223,6 +226,7 @@ impl Default for OutputConfig {
         Self {
             encoder: "auto".to_string(),
             preset: "balanced".to_string(),
+            format: "mp4".to_string(),
             video_bitrate_kbps: 6000,
             audio_bitrate_kbps: 160,
             keyframe_interval_secs: 2,
@@ -237,9 +241,15 @@ impl OutputConfig {
             "nvenc" => "nvenc",
             _ => "auto",
         };
+        let format = match self.format.to_ascii_lowercase().as_str() {
+            "mkv" => "mkv",
+            "hybrid" => "hybrid",
+            _ => "mp4",
+        };
         Self {
             encoder: encoder.to_string(),
             preset: self.preset.trim().to_ascii_lowercase(),
+            format: format.to_string(),
             video_bitrate_kbps: self.video_bitrate_kbps.clamp(500, 51_200),
             audio_bitrate_kbps: self.audio_bitrate_kbps.clamp(64, 320),
             keyframe_interval_secs: self.keyframe_interval_secs.clamp(1, 10),

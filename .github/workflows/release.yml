@@ -168,7 +168,10 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.3 highlights:
+            0.2.4 highlights:
+            - Upload bandwidth test with suggested stream bitrate.
+            - MKV recording with automatic remux to MP4 when ffmpeg is available.
+            - Recording format selection (MP4, MKV, Hybrid MP4).
             - Stream and recording settings for encoder, preset, bitrate, audio bitrate, keyframe interval, and resolution/FPS.
             - Stream key stored in the OS keychain.
             - Stats panel with FPS, CPU, bitrate, render lag, and dropped frames.

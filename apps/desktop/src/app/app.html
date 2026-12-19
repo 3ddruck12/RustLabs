@@ -838,11 +838,21 @@
           <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="bitrate()" (change)="setStreamBitrate(numberValue($event))" /></label>
           <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="streamAudioBitrate()" (change)="setStreamAudioBitrate(numberValue($event))" /></label>
           <label>{{ 'Keyframe interval (s)' | t }} <input type="number" min="1" max="10" [value]="keyframeInterval()" (change)="setKeyframeInterval(numberValue($event))" /></label>
+          <label>{{ 'Bandwidth test URL' | t }} <input [value]="bandwidthUrl()" (input)="setBandwidthUrl(textValue($event))" spellcheck="false" /></label>
+          <p class="hint">{{ 'Upload result' | t }}: {{ formatBandwidth() }}</p>
           <div class="timer-actions">
+            <button type="button" class="text-btn" [disabled]="bandwidthRunning()" (click)="runBandwidthTest()">{{ (bandwidthRunning() ? 'Testing…' : 'Test upload speed') | t }}</button>
             <button type="button" class="text-btn" (click)="autoConfigure()">{{ 'Auto-configure' | t }}</button>
           </div>
         } @else if (settingsSection() === 'Output') {
-          <p class="hint">{{ 'Recordings go to the Videos folder. Replay buffer is not running.' | t }}</p>
+          <p class="hint">{{ 'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available. Replay buffer is not running.' | t }}</p>
+          <label>{{ 'Recording format' | t }}
+            <select [value]="recordFormat()" (change)="setRecordFormat(textValue($event))">
+              <option value="mp4">MP4</option>
+              <option value="mkv">MKV (remux to MP4)</option>
+              <option value="hybrid">Hybrid MP4</option>
+            </select>
+          </label>
           <label>{{ 'Recording encoder' | t }}
             <select [value]="recordEncoder()" (change)="setRecordEncoder(textValue($event))">
               <option value="auto">{{ 'Auto (hardware preferred)' | t }}</option>

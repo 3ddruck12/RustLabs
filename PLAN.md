@@ -174,12 +174,12 @@ PLAN.md
 - [ ] RTMPS and SRT targets
 - [x] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
 - [x] Recording to MP4
-- [ ] MKV recording with remux-to-MP4 on stop and a separate recording encoder
+- [x] MKV recording with remux-to-MP4 on stop when ffmpeg is available, plus a separate recording encoder/format
 - [ ] Replay buffer with a hotkey to save
 - [x] Live timer, uptime and dropped frames in the footer
 - [x] Stats dock with FPS, CPU, bitrate and render lag
 - [x] Auto-configure: encoder and bitrate selection from runtime capabilities and canvas size
-- [ ] Bandwidth test for upload speed inside the auto-configure wizard
+- [x] Bandwidth test for upload speed inside the auto-configure wizard
 
 **Exit criteria:** a 2-hour 1080p60 NVENC stream to Twitch runs with no dropped frames caused by the app. Recording in parallel works. Phase 0 perf targets are met or the gaps are documented.
 

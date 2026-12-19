@@ -21,7 +21,7 @@ export const commands = {
 	setOverlayUrl: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_overlay_url", { url }, options),
 	studioSnapshot: (options?: InvokeOptions) => __TAURI_INVOKE<StudioSnapshot_Serialize>("studio_snapshot", undefined, options),
 	setSourceVisible: (name: string, visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_source_visible", { name, visible }, options),
-	startRecording: (config: OutputConfig | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("start_recording", { config }, options),
+	startRecording: (config: OutputConfig_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("start_recording", { config }, options),
 	stopRecording: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_recording", undefined, options),
 	startStream: (server: string, key: string, bitrate: number, encoder: string | null, preset: string | null, audioBitrateKbps: number | null, keyframeIntervalSecs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_stream", { server, key, bitrate, encoder, preset, audioBitrateKbps, keyframeIntervalSecs }, options),
 	stopStream: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_stream", undefined, options),
@@ -55,6 +55,7 @@ export const commands = {
 	setVideoSettings: (settings: VideoSettings, options?: InvokeOptions) => __TAURI_INVOKE<VideoSettings>("set_video_settings", { settings }, options),
 	saveStreamKey: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_stream_key", { key }, options),
 	loadStreamKey: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("load_stream_key", undefined, options),
+	bandwidthTest: (url: string | null, megabytes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<BandwidthResult>("bandwidth_test", { url, megabytes }, options),
 	moveSource: (name: string, direction: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_source", { name, direction }, options),
 	placeSource: (name: string, placement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("place_source", { name, placement }, options),
 	applyTemplate: (template: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("apply_template", { template }, options),
@@ -149,6 +150,12 @@ export type AutoConfig = {
 	keyframeIntervalSecs: number,
 };
 
+export type BandwidthResult = {
+	mbps: number | null,
+	bytes: number,
+	seconds: number | null,
+};
+
 export type FieldOption = {
 	label: string,
 	value: string,
@@ -159,11 +166,27 @@ export type FilterChoice = {
 	label: string,
 };
 
-export type OutputConfig = {
+export type OutputConfig = OutputConfig_Serialize | OutputConfig_Deserialize;
+
+export type OutputConfig_Deserialize = {
 	/**  `auto`, `x264`, or `nvenc`. */
 	encoder: string,
 	/**  `speed`, `balanced`, `quality`, or an x264 preset name. */
 	preset: string,
+	/**  `mp4`, `mkv`, or `hybrid`. */
+	format?: string,
+	videoBitrateKbps: number,
+	audioBitrateKbps: number,
+	keyframeIntervalSecs: number,
+};
+
+export type OutputConfig_Serialize = {
+	/**  `auto`, `x264`, or `nvenc`. */
+	encoder: string,
+	/**  `speed`, `balanced`, `quality`, or an x264 preset name. */
+	preset: string,
+	/**  `mp4`, `mkv`, or `hybrid`. */
+	format: string,
 	videoBitrateKbps: number,
 	audioBitrateKbps: number,
 	keyframeIntervalSecs: number,

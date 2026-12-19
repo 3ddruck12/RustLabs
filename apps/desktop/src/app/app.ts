@@ -244,9 +244,16 @@ interface VideoSettings {
 interface OutputConfig {
   encoder: string;
   preset: string;
+  format: string;
   videoBitrateKbps: number;
   audioBitrateKbps: number;
   keyframeIntervalSecs: number;
+}
+
+interface BandwidthResult {
+  mbps: number;
+  bytes: number;
+  seconds: number;
 }
 
 interface AutoConfig {
@@ -396,6 +403,12 @@ export class App {
   protected readonly recordPreset = signal(readSetting('rustlabs.recordPreset') || 'balanced');
   protected readonly recordBitrate = signal(Number(readSetting('rustlabs.recordBitrate')) || 6000);
   protected readonly recordAudioBitrate = signal(Number(readSetting('rustlabs.recordAudioBitrate')) || 160);
+  protected readonly recordFormat = signal(readSetting('rustlabs.recordFormat') || 'mp4');
+  protected readonly bandwidthMbps = signal(Number(readSetting('rustlabs.bandwidthMbps')) || 0);
+  protected readonly bandwidthUrl = signal(
+    readSetting('rustlabs.bandwidthUrl') || 'https://speed.cloudflare.com/__up',
+  );
+  protected readonly bandwidthRunning = signal(false);
   protected readonly videoWidth = signal(1920);
   protected readonly videoHeight = signal(1080);
   protected readonly videoFps = signal(60);
@@ -1827,6 +1840,45 @@ export class App {
     writeSetting('rustlabs.keyframeInterval', String(value));
   }
 
+  protected setRecordFormat(value: string): void {
+    this.recordFormat.set(value);
+    writeSetting('rustlabs.recordFormat', value);
+  }
+
+  protected setBandwidthUrl(value: string): void {
+    this.bandwidthUrl.set(value);
+    writeSetting('rustlabs.bandwidthUrl', value);
+  }
+
+  protected formatBandwidth(): string {
+    const mbps = this.bandwidthMbps();
+    return mbps > 0 ? `${mbps.toFixed(1)} Mbps` : '—';
+  }
+
+  protected runBandwidthTest(): void {
+    if (this.bandwidthRunning()) {
+      return;
+    }
+    this.bandwidthRunning.set(true);
+    invoke<BandwidthResult>('bandwidth_test', {
+      url: this.bandwidthUrl().trim() || null,
+      megabytes: 2,
+    })
+      .then((result) => {
+        this.bandwidthMbps.set(result.mbps);
+        writeSetting('rustlabs.bandwidthMbps', String(result.mbps));
+        const suggested = Math.round(
+          Math.max(1500, Math.min(12000, result.mbps * 0.7 * 1000)),
+        );
+        this.setStreamBitrate(suggested);
+        this.note(
+          `Upload ${result.mbps.toFixed(1)} Mbps; suggested bitrate ${suggested} kbps`,
+        );
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)))
+      .finally(() => this.bandwidthRunning.set(false));
+  }
+
   protected setRecordEncoder(value: string): void {
     this.recordEncoder.set(value);
     writeSetting('rustlabs.recordEncoder', value);
@@ -1864,6 +1916,7 @@ export class App {
           config: {
             encoder: this.recordEncoder(),
             preset: this.recordPreset(),
+            format: this.recordFormat(),
             videoBitrateKbps: this.recordBitrate(),
             audioBitrateKbps: this.recordAudioBitrate(),
             keyframeIntervalSecs: this.keyframeInterval(),
