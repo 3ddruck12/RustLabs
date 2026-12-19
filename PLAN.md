@@ -175,6 +175,7 @@ PLAN.md
 - [x] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
 - [x] Recording to MP4
 - [x] MKV recording with remux-to-MP4 on stop when ffmpeg is available, plus a separate recording encoder/format
+- [x] AV1/HEVC video codecs and Opus audio codec for recordings
 - [ ] Replay buffer with a hotkey to save
 - [x] Live timer, uptime and dropped frames in the footer
 - [x] Stats dock with FPS, CPU, bitrate and render lag

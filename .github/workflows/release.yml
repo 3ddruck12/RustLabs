@@ -168,7 +168,8 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.4 highlights:
+            0.2.5 highlights:
+            - Recording codec choice: H.264, HEVC, AV1 video and AAC or Opus audio.
             - Upload bandwidth test with suggested stream bitrate.
             - MKV recording with automatic remux to MP4 when ffmpeg is available.
             - Recording format selection (MP4, MKV, Hybrid MP4).

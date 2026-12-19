@@ -34,7 +34,7 @@ use libobs_wrapper::sources::{
 };
 #[cfg(target_os = "linux")]
 use libobs_wrapper::utils::StartupPaths;
-use libobs_wrapper::utils::{ObsPath, StartupInfo};
+use libobs_wrapper::utils::{AudioEncoderInfo, ObsPath, StartupInfo};
 
 use crate::error::{engine, humanize, RuntimeError};
 use crate::logger::TracingObsLogger;
@@ -2477,14 +2477,29 @@ impl Session {
             .video_bitrate(config.video_bitrate_kbps)
             .audio_bitrate(config.audio_bitrate_kbps)
             .format(output_format(&config.format));
-        builder = match encoder_choice(&config.encoder) {
+        let codec = hardware_codec(&config.video_codec);
+        let choice = if config.video_codec == "h264" {
+            encoder_choice(&config.encoder)
+        } else if config.encoder == "nvenc" {
+            VideoEncoderChoice::Nvenc
+        } else {
+            VideoEncoderChoice::Auto
+        };
+        builder = match choice {
             VideoEncoderChoice::X264 => builder.x264_encoder(x264_preset(&config.preset)),
             VideoEncoderChoice::Nvenc => {
-                builder.hardware_encoder(HardwareCodec::H264, hardware_preset(&config.preset))
+                builder.hardware_encoder(codec, hardware_preset(&config.preset))
             }
-            VideoEncoderChoice::Auto => builder.auto_video_encoder(HardwareCodec::H264),
+            VideoEncoderChoice::Auto => builder.auto_video_encoder(codec),
         };
         let mut recording = builder.build_managed().map_err(engine)?;
+        apply_output_audio_encoder(
+            recording.output(),
+            &self.context,
+            &config.audio_codec,
+            config.audio_bitrate_kbps,
+            name,
+        )?;
         apply_keyframe_interval(recording.output(), config.keyframe_interval_secs)?;
         let video_encoder_id = recording.report().video_encoder_plugin_id.clone();
         recording.start().map_err(engine)?;
@@ -3713,6 +3728,50 @@ fn hardware_preset(name: &str) -> HardwarePreset {
         "quality" => HardwarePreset::Quality,
         _ => HardwarePreset::Balanced,
     }
+}
+
+fn hardware_codec(codec: &str) -> HardwareCodec {
+    match codec {
+        "av1" => HardwareCodec::AV1,
+        "hevc" => HardwareCodec::HEVC,
+        _ => HardwareCodec::H264,
+    }
+}
+
+fn apply_output_audio_encoder(
+    output: &ObsOutputRef,
+    context: &ObsContext,
+    codec: &str,
+    bitrate_kbps: u32,
+    name: &str,
+) -> Result<(), RuntimeError> {
+    if codec != "opus" {
+        return Ok(());
+    }
+    let capabilities = context.capabilities().map_err(engine)?;
+    let encoder = capabilities
+        .select_audio_encoder()
+        .codec("opus")
+        .best_available()
+        .cloned()
+        .ok_or_else(|| RuntimeError::message("The Opus encoder is not available."))?;
+    let mut settings = encoder.default_settings_mut().map_err(engine)?;
+    settings
+        .set_string("rate_control", "CBR")
+        .map_err(engine)?
+        .set_int("bitrate", i64::from(bitrate_kbps.clamp(64, 320)))
+        .map_err(engine)?;
+    output.clear_audio_encoder(0).map_err(engine)?;
+    let info = AudioEncoderInfo::new(
+        encoder.id().to_string(),
+        format!("{name}_audio"),
+        Some(settings),
+        None,
+    );
+    output
+        .create_and_set_audio_encoder(info, 0)
+        .map_err(engine)?;
+    Ok(())
 }
 
 fn output_format(format: &str) -> OutputFormat {

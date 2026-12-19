@@ -838,6 +838,7 @@
           <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="bitrate()" (change)="setStreamBitrate(numberValue($event))" /></label>
           <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="streamAudioBitrate()" (change)="setStreamAudioBitrate(numberValue($event))" /></label>
           <label>{{ 'Keyframe interval (s)' | t }} <input type="number" min="1" max="10" [value]="keyframeInterval()" (change)="setKeyframeInterval(numberValue($event))" /></label>
+          <p class="hint">{{ 'RTMP streaming uses H.264 and AAC. AV1 and Opus are available for recordings.' | t }}</p>
           <label>{{ 'Bandwidth test URL' | t }} <input [value]="bandwidthUrl()" (input)="setBandwidthUrl(textValue($event))" spellcheck="false" /></label>
           <p class="hint">{{ 'Upload result' | t }}: {{ formatBandwidth() }}</p>
           <div class="timer-actions">
@@ -851,6 +852,19 @@
               <option value="mp4">MP4</option>
               <option value="mkv">MKV (remux to MP4)</option>
               <option value="hybrid">Hybrid MP4</option>
+            </select>
+          </label>
+          <label>{{ 'Video codec' | t }}
+            <select [value]="recordVideoCodec()" (change)="setRecordVideoCodec(textValue($event))">
+              <option value="h264">H.264</option>
+              <option value="hevc">HEVC</option>
+              <option value="av1">AV1</option>
+            </select>
+          </label>
+          <label>{{ 'Audio codec' | t }}
+            <select [value]="recordAudioCodec()" (change)="setRecordAudioCodec(textValue($event))">
+              <option value="aac">AAC</option>
+              <option value="opus">Opus</option>
             </select>
           </label>
           <label>{{ 'Recording encoder' | t }}

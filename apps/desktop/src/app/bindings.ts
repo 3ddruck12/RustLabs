@@ -175,6 +175,10 @@ export type OutputConfig_Deserialize = {
 	preset: string,
 	/**  `mp4`, `mkv`, or `hybrid`. */
 	format?: string,
+	/**  `h264`, `hevc`, or `av1`. */
+	videoCodec?: string,
+	/**  `aac` or `opus`. */
+	audioCodec?: string,
 	videoBitrateKbps: number,
 	audioBitrateKbps: number,
 	keyframeIntervalSecs: number,
@@ -187,6 +191,10 @@ export type OutputConfig_Serialize = {
 	preset: string,
 	/**  `mp4`, `mkv`, or `hybrid`. */
 	format: string,
+	/**  `h264`, `hevc`, or `av1`. */
+	videoCodec: string,
+	/**  `aac` or `opus`. */
+	audioCodec: string,
 	videoBitrateKbps: number,
 	audioBitrateKbps: number,
 	keyframeIntervalSecs: number,

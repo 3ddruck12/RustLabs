@@ -216,6 +216,12 @@ pub struct OutputConfig {
     /// `mp4`, `mkv`, or `hybrid`.
     #[serde(default)]
     pub format: String,
+    /// `h264`, `hevc`, or `av1`.
+    #[serde(default)]
+    pub video_codec: String,
+    /// `aac` or `opus`.
+    #[serde(default)]
+    pub audio_codec: String,
     pub video_bitrate_kbps: u32,
     pub audio_bitrate_kbps: u32,
     pub keyframe_interval_secs: u32,
@@ -227,6 +233,8 @@ impl Default for OutputConfig {
             encoder: "auto".to_string(),
             preset: "balanced".to_string(),
             format: "mp4".to_string(),
+            video_codec: "h264".to_string(),
+            audio_codec: "aac".to_string(),
             video_bitrate_kbps: 6000,
             audio_bitrate_kbps: 160,
             keyframe_interval_secs: 2,
@@ -246,10 +254,21 @@ impl OutputConfig {
             "hybrid" => "hybrid",
             _ => "mp4",
         };
+        let video_codec = match self.video_codec.to_ascii_lowercase().as_str() {
+            "av1" => "av1",
+            "hevc" | "h265" => "hevc",
+            _ => "h264",
+        };
+        let audio_codec = match self.audio_codec.to_ascii_lowercase().as_str() {
+            "opus" => "opus",
+            _ => "aac",
+        };
         Self {
             encoder: encoder.to_string(),
             preset: self.preset.trim().to_ascii_lowercase(),
             format: format.to_string(),
+            video_codec: video_codec.to_string(),
+            audio_codec: audio_codec.to_string(),
             video_bitrate_kbps: self.video_bitrate_kbps.clamp(500, 51_200),
             audio_bitrate_kbps: self.audio_bitrate_kbps.clamp(64, 320),
             keyframe_interval_secs: self.keyframe_interval_secs.clamp(1, 10),

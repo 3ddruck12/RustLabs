@@ -245,6 +245,8 @@ interface OutputConfig {
   encoder: string;
   preset: string;
   format: string;
+  videoCodec: string;
+  audioCodec: string;
   videoBitrateKbps: number;
   audioBitrateKbps: number;
   keyframeIntervalSecs: number;
@@ -404,6 +406,8 @@ export class App {
   protected readonly recordBitrate = signal(Number(readSetting('rustlabs.recordBitrate')) || 6000);
   protected readonly recordAudioBitrate = signal(Number(readSetting('rustlabs.recordAudioBitrate')) || 160);
   protected readonly recordFormat = signal(readSetting('rustlabs.recordFormat') || 'mp4');
+  protected readonly recordVideoCodec = signal(readSetting('rustlabs.recordVideoCodec') || 'h264');
+  protected readonly recordAudioCodec = signal(readSetting('rustlabs.recordAudioCodec') || 'aac');
   protected readonly bandwidthMbps = signal(Number(readSetting('rustlabs.bandwidthMbps')) || 0);
   protected readonly bandwidthUrl = signal(
     readSetting('rustlabs.bandwidthUrl') || 'https://speed.cloudflare.com/__up',
@@ -1845,6 +1849,16 @@ export class App {
     writeSetting('rustlabs.recordFormat', value);
   }
 
+  protected setRecordVideoCodec(value: string): void {
+    this.recordVideoCodec.set(value);
+    writeSetting('rustlabs.recordVideoCodec', value);
+  }
+
+  protected setRecordAudioCodec(value: string): void {
+    this.recordAudioCodec.set(value);
+    writeSetting('rustlabs.recordAudioCodec', value);
+  }
+
   protected setBandwidthUrl(value: string): void {
     this.bandwidthUrl.set(value);
     writeSetting('rustlabs.bandwidthUrl', value);
@@ -1917,6 +1931,8 @@ export class App {
             encoder: this.recordEncoder(),
             preset: this.recordPreset(),
             format: this.recordFormat(),
+            videoCodec: this.recordVideoCodec(),
+            audioCodec: this.recordAudioCodec(),
             videoBitrateKbps: this.recordBitrate(),
             audioBitrateKbps: this.recordAudioBitrate(),
             keyframeIntervalSecs: this.keyframeInterval(),
