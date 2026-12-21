@@ -168,7 +168,9 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.5 highlights:
+            0.2.6 highlights:
+            - Replay buffer with configurable duration and Ctrl+Alt+C save hotkey.
+            - Replay recordings use the selected encoder, container, bitrate, and AV1/Opus codecs.
             - Recording codec choice: H.264, HEVC, AV1 video and AAC or Opus audio.
             - Upload bandwidth test with suggested stream bitrate.
             - MKV recording with automatic remux to MP4 when ffmpeg is available.

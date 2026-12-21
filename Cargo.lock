@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "obs-runtime"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "libc",
  "libobs",
@@ -3006,7 +3006,7 @@ dependencies = [
 
 [[package]]
 name = "obs-spike"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "anyhow",
  "clap",
@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "rustlabs-design"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -3509,7 +3509,7 @@ dependencies = [
 
 [[package]]
 name = "rustlabs-desktop"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "keyring",
  "obs-runtime",
@@ -3533,7 +3533,7 @@ dependencies = [
 
 [[package]]
 name = "rustlabs-mcp"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "rustlabs-design",
  "serde",

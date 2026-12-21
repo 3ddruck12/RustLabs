@@ -70,8 +70,6 @@ const GERMAN: Record<string, string> = {
   'Properties': 'Eigenschaften',
   'Put a camera, a title, and an alert box on the scene you are editing.':
     'Setze eine Kamera, einen Titel und eine Alert-Box auf die Szene, die du bearbeitest.',
-  'Recordings go to the Videos folder. Replay buffer is not running.':
-    'Aufnahmen landen im Videos-Ordner. Der Replay-Puffer läuft nicht.',
   'Remove layout': 'Layout entfernen',
   'Replay duration': 'Replay-Dauer',
   'Right': 'Rechts',
@@ -214,8 +212,12 @@ const GERMAN: Record<string, string> = {
   'Upload result': 'Upload-Ergebnis',
   'Testing…': 'Teste…',
   'Test upload speed': 'Upload-Geschwindigkeit testen',
+  'Start replay buffer': 'Replay-Buffer starten',
+  'Stop replay buffer': 'Replay-Buffer stoppen',
+  'Save replay': 'Replay speichern',
+  'Save replay buffer': 'Replay-Buffer speichern',
   'Recording format': 'Aufnahmeformat',
-  'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available. Replay buffer is not running.': 'Aufnahmen landen im Videos-Ordner. MKV wird beim Stoppen nach MP4 remuxt, wenn ffmpeg verfügbar ist. Replay-Buffer läuft nicht.',
+  'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available.': 'Aufnahmen landen im Videos-Ordner. MKV wird beim Stoppen nach MP4 remuxt, wenn ffmpeg verfügbar ist.',
   'Video codec': 'Video-Codec',
   'Audio codec': 'Audio-Codec',
   'RTMP streaming uses H.264 and AAC. AV1 and Opus are available for recordings.': 'RTMP-Streaming nutzt H.264 und AAC. AV1 und Opus stehen für Aufnahmen zur Verfügung.',

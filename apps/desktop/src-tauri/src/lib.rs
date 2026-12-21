@@ -233,6 +233,31 @@ fn stop_recording(state: State<AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn start_replay_buffer(
+    state: State<AppState>,
+    config: OutputConfig,
+    seconds: u32,
+) -> Result<(), String> {
+    state
+        .runtime
+        .start_replay_buffer(&config, seconds)
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn stop_replay_buffer(state: State<AppState>) -> Result<(), String> {
+    state
+        .runtime
+        .stop_replay_buffer()
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn save_replay(state: State<AppState>) -> Result<String, String> {
+    state.runtime.save_replay().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn start_stream(
     state: State<AppState>,
@@ -860,6 +885,7 @@ enum ShortcutAction {
     MuteMicrophone,
     ToggleRecording,
     ToggleStream,
+    SaveReplay,
 }
 
 fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
@@ -880,6 +906,7 @@ fn install_shortcuts(app: &AppHandle) {
         ("CommandOrControl+Alt+M", ShortcutAction::MuteMicrophone),
         ("CommandOrControl+Alt+R", ShortcutAction::ToggleRecording),
         ("CommandOrControl+Alt+S", ShortcutAction::ToggleStream),
+        ("CommandOrControl+Alt+C", ShortcutAction::SaveReplay),
     ];
     for (text, action) in defaults {
         let shortcut = match text.parse::<Shortcut>() {
@@ -942,6 +969,11 @@ fn apply_shortcut(app: &AppHandle, action: ShortcutAction) -> Result<(), String>
         ShortcutAction::ToggleRecording => state
             .runtime
             .toggle_recording()
+            .map(|_| ())
+            .map_err(|err| err.to_string()),
+        ShortcutAction::SaveReplay => state
+            .runtime
+            .save_replay()
             .map(|_| ())
             .map_err(|err| err.to_string()),
         ShortcutAction::ToggleStream => {
@@ -1058,6 +1090,9 @@ fn specta_builder() -> SpectaBuilder<tauri::Wry> {
             set_source_visible,
             start_recording,
             stop_recording,
+            start_replay_buffer,
+            stop_replay_buffer,
+            save_replay,
             start_stream,
             stop_stream,
             create_scene,
@@ -1150,6 +1185,9 @@ pub fn run() {
             set_source_visible,
             start_recording,
             stop_recording,
+            start_replay_buffer,
+            stop_replay_buffer,
+            save_replay,
             start_stream,
             stop_stream,
             create_scene,

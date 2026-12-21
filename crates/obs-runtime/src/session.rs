@@ -11,7 +11,9 @@ use libobs_wrapper::capabilities::{ListFormat, ListValue, NumberControl, Propert
 use libobs_wrapper::context::ObsContext;
 use libobs_wrapper::data::audio::{AudioSyncOffset, LinearVolume};
 use libobs_wrapper::data::object::ObsObjectTrait;
-use libobs_wrapper::data::output::{ObsOutputRef, ObsOutputStatisticsExt, ObsOutputTrait};
+use libobs_wrapper::data::output::{
+    ObsOutputRef, ObsOutputStatisticsExt, ObsOutputTrait, ObsReplayBufferOutputRef,
+};
 use libobs_wrapper::data::video::ObsVideoInfoBuilder;
 use libobs_wrapper::data::ObsData;
 use libobs_wrapper::data::ObsDataGetters;
@@ -34,7 +36,7 @@ use libobs_wrapper::sources::{
 };
 #[cfg(target_os = "linux")]
 use libobs_wrapper::utils::StartupPaths;
-use libobs_wrapper::utils::{AudioEncoderInfo, ObsPath, StartupInfo};
+use libobs_wrapper::utils::{AudioEncoderInfo, ObsPath, OutputInfo, StartupInfo, VideoEncoderInfo};
 
 use crate::error::{engine, humanize, RuntimeError};
 use crate::logger::TracingObsLogger;
@@ -129,6 +131,7 @@ pub(crate) struct Session {
     recording_path: Option<PathBuf>,
     recording_format: Option<String>,
     recording: Option<ManagedSimpleOutput>,
+    replay: Option<ObsReplayBufferOutputRef>,
     stream: Option<ObsOutputRef>,
     stream_total_bytes: u64,
     stream_started_at: Option<std::time::SystemTime>,
@@ -235,6 +238,7 @@ impl Session {
             recording_path: None,
             recording_format: None,
             recording: None,
+            replay: None,
             stream: None,
             stream_total_bytes: 0,
             stream_started_at: None,
@@ -492,6 +496,135 @@ impl Session {
             self.last_recording_path = Some(path);
         }
         Ok(())
+    }
+
+    pub(crate) fn start_replay_buffer(
+        &mut self,
+        config: &OutputConfig,
+        seconds: u32,
+    ) -> Result<(), RuntimeError> {
+        if self.replay.is_some() {
+            self.stop_replay_buffer()?;
+        }
+        let config = config.normalized();
+        let directory = crate::paths::videos_dir();
+        std::fs::create_dir_all(&directory).map_err(|err| {
+            RuntimeError::message(format!("Couldn't create the replay folder: {err}"))
+        })?;
+        let mut settings = self.context.data().map_err(engine)?;
+        settings
+            .set_int("max_time_sec", i64::from(seconds.clamp(5, 300)))
+            .map_err(engine)?
+            .set_int("max_size_mb", 2048)
+            .map_err(engine)?
+            .set_string("format", "%CCYY-%MM-%DD %hh-%mm-%ss")
+            .map_err(engine)?
+            .set_string(
+                "extension",
+                if config.format == "mkv" { "mkv" } else { "mp4" },
+            )
+            .map_err(engine)?
+            .set_string("directory", directory.to_string_lossy().to_string())
+            .map_err(engine)?
+            .set_bool("allow_spaces", true)
+            .map_err(engine)?;
+        let info = OutputInfo::new("replay_buffer", "RustLabs Replay", Some(settings), None);
+        let output = self.context.replay_buffer(info).map_err(engine)?;
+
+        let capabilities = self.context.capabilities().map_err(engine)?;
+        let codec = config.video_codec.as_str();
+        let selector = capabilities.select_video_encoder().codec(codec);
+        let video_encoder = if config.encoder == "nvenc" {
+            selector.require_hardware().best_available().cloned()
+        } else if config.encoder == "x264" && codec == "h264" {
+            capabilities
+                .select_video_encoder()
+                .codec("h264")
+                .matches()
+                .into_iter()
+                .find(|encoder| encoder.id() == "obs_x264")
+                .cloned()
+        } else {
+            selector.prefer_hardware().best_available().cloned()
+        }
+        .ok_or_else(|| {
+            RuntimeError::message(format!(
+                "No video encoder is available for {codec} replay recordings."
+            ))
+        })?;
+        let mut video_settings = video_encoder.default_settings_mut().map_err(engine)?;
+        video_settings
+            .set_string("rate_control", "CBR")
+            .map_err(engine)?
+            .set_int("bitrate", i64::from(config.video_bitrate_kbps))
+            .map_err(engine)?;
+        let preset = if video_encoder.id() == "obs_x264" {
+            x264_preset(&config.preset).as_str().to_string()
+        } else {
+            hardware_preset(&config.preset).as_str().to_string()
+        };
+        settings_set_if_supported(&mut video_settings, "preset", &preset);
+        settings_set_if_supported(
+            &mut video_settings,
+            "keyint_sec",
+            &config.keyframe_interval_secs.to_string(),
+        );
+        let video_info = VideoEncoderInfo::new(
+            video_encoder.id().to_string(),
+            "RustLabs Replay Video",
+            Some(video_settings),
+            None,
+        );
+        output
+            .create_and_set_video_encoder(video_info)
+            .map_err(engine)?;
+
+        let audio_codec = if config.audio_codec == "opus" {
+            "opus"
+        } else {
+            "aac"
+        };
+        let audio_encoder = capabilities
+            .select_audio_encoder()
+            .codec(audio_codec)
+            .best_available()
+            .cloned()
+            .ok_or_else(|| {
+                RuntimeError::message(format!(
+                    "No audio encoder is available for {audio_codec} replay recordings."
+                ))
+            })?;
+        let mut audio_settings = audio_encoder.default_settings_mut().map_err(engine)?;
+        audio_settings
+            .set_string("rate_control", "CBR")
+            .map_err(engine)?
+            .set_int("bitrate", i64::from(config.audio_bitrate_kbps))
+            .map_err(engine)?;
+        let audio_info = AudioEncoderInfo::new(
+            audio_encoder.id().to_string(),
+            "RustLabs Replay Audio",
+            Some(audio_settings),
+            None,
+        );
+        output
+            .create_and_set_audio_encoder(audio_info, 0)
+            .map_err(engine)?;
+        output.start().map_err(engine)?;
+        self.replay = Some(output);
+        tracing::info!(seconds, "replay buffer started");
+        Ok(())
+    }
+
+    pub(crate) fn stop_replay_buffer(&mut self) -> Result<(), RuntimeError> {
+        let Some(replay) = self.replay.take() else {
+            return Err(RuntimeError::message("There is no replay buffer to stop."));
+        };
+        replay.stop().map_err(engine)?;
+        Ok(())
+    }
+
+    pub(crate) fn replay_handle(&self) -> Option<ObsReplayBufferOutputRef> {
+        self.replay.clone()
     }
 
     pub(crate) fn start_stream(
@@ -829,6 +962,7 @@ impl Session {
             audio: self.audio_channels(),
             recording: self.recording.is_some(),
             streaming: self.stream.is_some(),
+            replay: self.replay.is_some(),
             recording_path: self
                 .last_recording_path
                 .as_ref()
@@ -3547,6 +3681,11 @@ impl LevelTap {
 impl Drop for Session {
     fn drop(&mut self) {
         crate::virtual_camera::stop();
+        if let Some(replay) = self.replay.take() {
+            if let Err(err) = replay.stop() {
+                tracing::warn!(%err, "replay buffer stop during shutdown failed");
+            }
+        }
         if let Some(recording) = self.recording.take() {
             if let Err(err) = recording.stop() {
                 tracing::warn!(%err, "recording stop during shutdown failed");
@@ -3727,6 +3866,14 @@ fn hardware_preset(name: &str) -> HardwarePreset {
         "speed" => HardwarePreset::Speed,
         "quality" => HardwarePreset::Quality,
         _ => HardwarePreset::Balanced,
+    }
+}
+
+fn settings_set_if_supported(settings: &mut ObsData, key: &str, value: &str) {
+    if let Ok(number) = value.parse::<i64>() {
+        let _ = settings.set_int(key, number);
+    } else if let Err(err) = settings.set_string(key, value) {
+        tracing::debug!(%err, key, "replay encoder setting was not applied");
     }
 }
 

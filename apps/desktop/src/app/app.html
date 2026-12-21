@@ -889,7 +889,11 @@
           </label>
           <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="recordBitrate()" (change)="setRecordBitrate(numberValue($event))" /></label>
           <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="recordAudioBitrate()" (change)="setRecordAudioBitrate(numberValue($event))" /></label>
-          <label>{{ 'Replay duration' | t }} <input type="number" min="5" max="120" [value]="replaySeconds()" (change)="replaySeconds.set(numberValue($event))" /></label>
+          <label>{{ 'Replay duration' | t }} <input type="number" min="5" max="300" [value]="replaySeconds()" (change)="replaySeconds.set(numberValue($event))" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="toggleReplay()">{{ replayActive() ? ('Stop replay buffer' | t) : ('Start replay buffer' | t) }}</button>
+            <button type="button" class="text-btn" [disabled]="!replayActive()" (click)="saveReplay()">{{ 'Save replay' | t }}</button>
+          </div>
         } @else if (settingsSection() === 'Video') {
           <div class="video-grid">
             <label>{{ 'Width' | t }} <input type="number" min="640" max="3840" step="2" [value]="videoWidth()" (input)="videoWidth.set(numberValue($event))" /></label>
@@ -935,6 +939,7 @@
             <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></dt><dd>{{ 'Mute or unmute the microphone' | t }}</dd>
             <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></dt><dd>{{ 'Start or stop recording' | t }}</dd>
             <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></dt><dd>{{ 'Start or stop the stream' | t }}</dd>
+            <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></dt><dd>{{ 'Save replay buffer' | t }}</dd>
           </dl>
           <p class="hint">{{ 'On macOS, use Command instead of Ctrl.' | t }}</p>
         } @else if (settingsSection() === 'Appearance') {

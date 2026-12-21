@@ -20,6 +20,7 @@ The product name is RustLabs. The bundled engine is OBS 32.1.0, fetched when you
 - Local recording, and a stream to a custom RTMP server
 - Encoder, preset, bitrate, audio bitrate, keyframe, recording format and resolution/FPS settings
 - Recording codec choice: H.264, HEVC or AV1 video and AAC or Opus audio
+- Replay buffer with a configurable duration and `Ctrl+Alt+C` to save the last moments
 - Upload bandwidth test and auto-configure; MKV recordings remux to MP4 on stop when ffmpeg is present
 - Stats panel with FPS, CPU, bitrate, render lag and dropped frames
 - Stream key stored in the OS keychain
@@ -41,11 +42,11 @@ The layout page can leave a column for chat. The dock connects to Twitch or YouT
 
 GitHub Actions builds an unsigned Windows installer when a version tag is pushed, plus a Debian package and an AppImage for Linux. The Windows setup installs for the current user and includes the OBS 32.1.0 runtime, including the browser plugin used by alert boxes. It is not code-signed, so Windows SmartScreen warns the first time it runs. A local build of this version produced a 119 MB setup. The installed folder is larger, because that file is compressed.
 
-The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.5`.
+The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.6`.
 
 ```bash
-git tag v0.2.5
-git push origin v0.2.5
+git tag v0.2.6
+git push origin v0.2.6
 ```
 
 The release is published on that tag. Running the Release workflow by hand, without a tag, builds the same packages and stores them as Actions artifacts.

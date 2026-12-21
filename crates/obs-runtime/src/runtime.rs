@@ -410,6 +410,37 @@ impl ObsRuntime {
         })
     }
 
+    pub fn start_replay_buffer(
+        &self,
+        config: &OutputConfig,
+        seconds: u32,
+    ) -> Result<(), RuntimeError> {
+        let config = config.normalized();
+        self.call(Duration::from_secs(30), move |session| {
+            session.start_replay_buffer(&config, seconds)
+        })
+    }
+
+    pub fn stop_replay_buffer(&self) -> Result<(), RuntimeError> {
+        self.call(Duration::from_secs(30), |session| {
+            session.stop_replay_buffer()
+        })
+    }
+
+    pub fn save_replay(&self) -> Result<String, RuntimeError> {
+        let replay = self.call(
+            Duration::from_secs(2),
+            |session| Ok(session.replay_handle()),
+        )?;
+        let Some(replay) = replay else {
+            return Err(RuntimeError::message("The replay buffer is not running."));
+        };
+        let path = replay
+            .save_buffer()
+            .map_err(|err| RuntimeError::message(format!("Couldn't save the replay: {err}")))?;
+        Ok(path.display().to_string())
+    }
+
     pub fn auto_configure(&self) -> Result<AutoConfig, RuntimeError> {
         self.call(Duration::from_secs(5), |session| session.auto_configure())
     }

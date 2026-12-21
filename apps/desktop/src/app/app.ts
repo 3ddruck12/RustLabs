@@ -355,6 +355,7 @@ interface StudioSnapshot {
   audio: AudioChannel[];
   recording: boolean;
   streaming: boolean;
+  replay: boolean;
   recordingPath: string | null;
   canvasWidth: number;
   canvasHeight: number;
@@ -394,6 +395,7 @@ export class App {
   protected readonly audio = signal<AudioChannel[]>([]);
   protected readonly recording = signal(false);
   protected readonly streaming = signal(false);
+  protected readonly replayActive = signal(false);
   protected readonly server = signal('rtmp://127.0.0.1:1935');
   protected readonly streamKey = signal('live');
   protected readonly bitrate = signal(6000);
@@ -1923,6 +1925,36 @@ export class App {
     return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`;
   }
 
+  protected toggleReplay(): void {
+    const call = this.replayActive()
+      ? invoke<null>('stop_replay_buffer')
+      : invoke('start_replay_buffer', {
+          config: {
+            encoder: this.recordEncoder(),
+            preset: this.recordPreset(),
+            format: this.recordFormat(),
+            videoCodec: this.recordVideoCodec(),
+            audioCodec: this.recordAudioCodec(),
+            videoBitrateKbps: this.recordBitrate(),
+            audioBitrateKbps: this.recordAudioBitrate(),
+            keyframeIntervalSecs: this.keyframeInterval(),
+          },
+          seconds: this.replaySeconds(),
+        });
+    call
+      .then(() => this.refresh())
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
+  protected saveReplay(): void {
+    invoke<string>('save_replay')
+      .then((path) => {
+        this.status.set(`Replay saved to ${path}`);
+        this.note(`Replay saved: ${path}`);
+      })
+      .catch((error: unknown) => this.status.set(this.message(error)));
+  }
+
   protected toggleRecord(): void {
     const call = this.recording()
       ? invoke<null>('stop_recording')
@@ -2333,6 +2365,7 @@ export class App {
         this.audio.set(studio.audio);
         this.recording.set(studio.recording);
         this.streaming.set(studio.streaming);
+        this.replayActive.set(studio.replay);
         requestAnimationFrame(() => this.sendPreview());
         const selected = this.selected();
         if (selected && !studio.sources.some((source) => source.name === selected)) {

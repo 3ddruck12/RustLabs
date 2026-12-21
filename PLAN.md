@@ -176,7 +176,7 @@ PLAN.md
 - [x] Recording to MP4
 - [x] MKV recording with remux-to-MP4 on stop when ffmpeg is available, plus a separate recording encoder/format
 - [x] AV1/HEVC video codecs and Opus audio codec for recordings
-- [ ] Replay buffer with a hotkey to save
+- [x] Replay buffer with a hotkey to save (`Ctrl+Alt+C`)
 - [x] Live timer, uptime and dropped frames in the footer
 - [x] Stats dock with FPS, CPU, bitrate and render lag
 - [x] Auto-configure: encoder and bitrate selection from runtime capabilities and canvas size

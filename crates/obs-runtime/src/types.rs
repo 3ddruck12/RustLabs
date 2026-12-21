@@ -314,6 +314,7 @@ pub struct StudioSnapshot {
     pub audio: Vec<AudioChannel>,
     pub recording: bool,
     pub streaming: bool,
+    pub replay: bool,
     pub recording_path: Option<String>,
     pub canvas_width: u32,
     pub canvas_height: u32,
