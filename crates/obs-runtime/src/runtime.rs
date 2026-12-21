@@ -140,6 +140,8 @@ impl ObsRuntime {
         let encoder = settings.encoder;
         let preset = settings.preset.to_string();
         let keyframe_interval_secs = settings.keyframe_interval_secs;
+        let video_codec = settings.video_codec.to_string();
+        let audio_codec = settings.audio_codec.to_string();
         self.call(Duration::from_secs(30), move |session| {
             session.start_stream(StreamSettings {
                 server: &server,
@@ -150,6 +152,8 @@ impl ObsRuntime {
                 encoder,
                 preset: &preset,
                 keyframe_interval_secs,
+                video_codec: &video_codec,
+                audio_codec: &audio_codec,
             })
         })
     }

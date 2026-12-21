@@ -387,4 +387,6 @@ pub struct StreamSettings<'a> {
     pub encoder: VideoEncoderChoice,
     pub preset: &'a str,
     pub keyframe_interval_secs: u32,
+    pub video_codec: &'a str,
+    pub audio_codec: &'a str,
 }

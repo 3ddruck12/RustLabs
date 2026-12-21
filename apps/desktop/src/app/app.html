@@ -835,10 +835,22 @@
               <option value="slow">slow</option>
             </select>
           </label>
+          <label>{{ 'Video codec' | t }}
+            <select [value]="streamVideoCodec()" (change)="setStreamVideoCodec(textValue($event))">
+              <option value="h264">H.264</option>
+              <option value="hevc">HEVC</option>
+            </select>
+          </label>
+          <label>{{ 'Audio codec' | t }}
+            <select [value]="streamAudioCodec()" (change)="setStreamAudioCodec(textValue($event))">
+              <option value="aac">AAC</option>
+              <option value="opus">Opus</option>
+            </select>
+          </label>
           <label>{{ 'Video bitrate' | t }} <input type="number" min="500" max="51200" [value]="bitrate()" (change)="setStreamBitrate(numberValue($event))" /></label>
           <label>{{ 'Audio bitrate' | t }} <input type="number" min="64" max="320" [value]="streamAudioBitrate()" (change)="setStreamAudioBitrate(numberValue($event))" /></label>
           <label>{{ 'Keyframe interval (s)' | t }} <input type="number" min="1" max="10" [value]="keyframeInterval()" (change)="setKeyframeInterval(numberValue($event))" /></label>
-          <p class="hint">{{ 'RTMP streaming uses H.264 and AAC. AV1 and Opus are available for recordings.' | t }}</p>
+          <p class="hint">{{ 'RTMP uses H.264 + AAC. SRT/RIST also supports HEVC and Opus.' | t }}</p>
           <label>{{ 'Bandwidth test URL' | t }} <input [value]="bandwidthUrl()" (input)="setBandwidthUrl(textValue($event))" spellcheck="false" /></label>
           <p class="hint">{{ 'Upload result' | t }}: {{ formatBandwidth() }}</p>
           <div class="timer-actions">
@@ -846,7 +858,7 @@
             <button type="button" class="text-btn" (click)="autoConfigure()">{{ 'Auto-configure' | t }}</button>
           </div>
         } @else if (settingsSection() === 'Output') {
-          <p class="hint">{{ 'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available. Replay buffer is not running.' | t }}</p>
+          <p class="hint">{{ 'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available.' | t }}</p>
           <label>{{ 'Recording format' | t }}
             <select [value]="recordFormat()" (change)="setRecordFormat(textValue($event))">
               <option value="mp4">MP4</option>

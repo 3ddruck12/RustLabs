@@ -171,7 +171,7 @@ PLAN.md
 - [x] Settings UI for encoder, keyframe interval, preset, resolution/FPS and audio bitrate (resolution/FPS applies on restart)
 - [x] Custom RTMP target with server and stream key
 - [x] OS keychain storage for the stream key
-- [ ] RTMPS and SRT targets
+- [x] RTMPS via the RTMP output, plus SRT/RIST via the OBS MPEG-TS output (H.264/HEVC + AAC/Opus)
 - [x] Go live / end stream, with clear states (connecting, live, reconnecting, error) and auto-reconnect
 - [x] Recording to MP4
 - [x] MKV recording with remux-to-MP4 on stop when ffmpeg is available, plus a separate recording encoder/format

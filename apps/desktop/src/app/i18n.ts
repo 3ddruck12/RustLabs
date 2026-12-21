@@ -220,7 +220,7 @@ const GERMAN: Record<string, string> = {
   'Recordings go to the Videos folder. MKV is remuxed to MP4 on stop when ffmpeg is available.': 'Aufnahmen landen im Videos-Ordner. MKV wird beim Stoppen nach MP4 remuxt, wenn ffmpeg verfügbar ist.',
   'Video codec': 'Video-Codec',
   'Audio codec': 'Audio-Codec',
-  'RTMP streaming uses H.264 and AAC. AV1 and Opus are available for recordings.': 'RTMP-Streaming nutzt H.264 und AAC. AV1 und Opus stehen für Aufnahmen zur Verfügung.',
+  'RTMP uses H.264 + AAC. SRT/RIST also supports HEVC and Opus.': 'RTMP nutzt H.264 + AAC. SRT/RIST unterstützt zusätzlich HEVC und Opus.',
   'Video encoder': 'Video-Encoder',
   'Recording encoder': 'Aufnahme-Encoder',
   'Auto (hardware preferred)': 'Automatisch (Hardware bevorzugt)',

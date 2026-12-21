@@ -168,7 +168,10 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.6 highlights:
+            0.2.7 highlights:
+            - RTMPS, SRT, and RIST stream targets.
+            - SRT/RIST supports H.264 or HEVC video and AAC or Opus audio.
+            - Linux install docs now list the FFmpeg/SRT/mbedTLS runtime libraries needed by OBS.
             - Replay buffer with configurable duration and Ctrl+Alt+C save hotkey.
             - Replay recordings use the selected encoder, container, bitrate, and AV1/Opus codecs.
             - Recording codec choice: H.264, HEVC, AV1 video and AAC or Opus audio.

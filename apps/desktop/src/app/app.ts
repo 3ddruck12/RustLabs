@@ -401,6 +401,8 @@ export class App {
   protected readonly bitrate = signal(6000);
   protected readonly streamEncoder = signal(readSetting('rustlabs.streamEncoder') || 'auto');
   protected readonly streamPreset = signal(readSetting('rustlabs.streamPreset') || 'balanced');
+  protected readonly streamVideoCodec = signal(readSetting('rustlabs.streamVideoCodec') || 'h264');
+  protected readonly streamAudioCodec = signal(readSetting('rustlabs.streamAudioCodec') || 'aac');
   protected readonly streamAudioBitrate = signal(Number(readSetting('rustlabs.streamAudioBitrate')) || 160);
   protected readonly keyframeInterval = signal(Number(readSetting('rustlabs.keyframeInterval')) || 2);
   protected readonly recordEncoder = signal(readSetting('rustlabs.recordEncoder') || 'auto');
@@ -1832,6 +1834,16 @@ export class App {
     writeSetting('rustlabs.streamPreset', value);
   }
 
+  protected setStreamVideoCodec(value: string): void {
+    this.streamVideoCodec.set(value);
+    writeSetting('rustlabs.streamVideoCodec', value);
+  }
+
+  protected setStreamAudioCodec(value: string): void {
+    this.streamAudioCodec.set(value);
+    writeSetting('rustlabs.streamAudioCodec', value);
+  }
+
   protected setStreamBitrate(value: number): void {
     this.bitrate.set(value);
   }
@@ -1996,6 +2008,8 @@ export class App {
           bitrate: this.bitrate(),
           encoder: this.streamEncoder(),
           preset: this.streamPreset(),
+          videoCodec: this.streamVideoCodec(),
+          audioCodec: this.streamAudioCodec(),
           audioBitrateKbps: this.streamAudioBitrate(),
           keyframeIntervalSecs: this.keyframeInterval(),
         });

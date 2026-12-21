@@ -17,7 +17,7 @@ The product name is RustLabs. The bundled engine is OBS 32.1.0, fetched when you
 - Desktop and microphone mixer
 - Filters on a source, including a frame delay for sources that draw their own picture
 - Editor, layout, and overlay pages. The overlay page saves a browser-source URL for an alert box
-- Local recording, and a stream to a custom RTMP server
+- Local recording, and streaming to custom RTMP/RTMPS, SRT or RIST targets (SRT/RIST supports H.264/HEVC + AAC/Opus)
 - Encoder, preset, bitrate, audio bitrate, keyframe, recording format and resolution/FPS settings
 - Recording codec choice: H.264, HEVC or AV1 video and AAC or Opus audio
 - Replay buffer with a configurable duration and `Ctrl+Alt+C` to save the last moments
@@ -42,11 +42,11 @@ The layout page can leave a column for chat. The dock connects to Twitch or YouT
 
 GitHub Actions builds an unsigned Windows installer when a version tag is pushed, plus a Debian package and an AppImage for Linux. The Windows setup installs for the current user and includes the OBS 32.1.0 runtime, including the browser plugin used by alert boxes. It is not code-signed, so Windows SmartScreen warns the first time it runs. A local build of this version produced a 119 MB setup. The installed folder is larger, because that file is compressed.
 
-The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.6`.
+The tag has to match `version` in `apps/desktop/src-tauri/tauri.conf.json`. For this build that version is `0.2.7`.
 
 ```bash
-git tag v0.2.6
-git push origin v0.2.6
+git tag v0.2.7
+git push origin v0.2.7
 ```
 
 The release is published on that tag. Running the Release workflow by hand, without a tag, builds the same packages and stores them as Actions artifacts.
@@ -106,13 +106,20 @@ sudo apt-get update
 sudo apt-get install -y build-essential pkg-config libssl-dev \
   libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
   librsvg2-dev patchelf libxdo-dev libglib2.0-dev \
-  libasound2t64 libavcodec60 libavformat60 libavutil58 libswresample4 libswscale7 \
-  libpulse0 libpipewire-0.3-0t64 libv4l-0t64 libx264-164 \
-  libx11-6 libx11-xcb1 libxcb1 libxcb-composite0 libxcb-randr0 libxcb-shm0 \
-  libxcb-xfixes0 libxcb-xinerama0 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
-  libxrandr2 libgl1 libegl1 libglx0 libopengl0 libgbm1 libdrm2 \
-  libwayland-client0 libwayland-egl1 libnspr4 libnss3 libcurl4t64 libdbus-1-3 \
-  libfontconfig1 libfreetype6 libjansson4 libudev1 libva2 libva-drm2 zlib1g
+  libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
+  libavcodec60 libavdevice60 libavformat60 libavutil58 libcups2t64 \
+  libcurl4t64 libdbus-1-3 libdrm2 libegl1 libexpat1 libfontconfig1 \
+  libfreetype6 libgbm1 libglib2.0-0t64 libglx0 libjansson4 \
+  libluajit-5.1-2 libmbedcrypto7t64 libmbedtls14t64 libmbedx509-1t64 \
+  libnspr4 libnss3 libopengl0 libpci3 libpipewire-0.3-0t64 libpulse0 \
+  libpython3.12t64 libqrcodegencpp1 libqt6core6t64 libqt6dbus6t64 \
+  libqt6gui6t64 libqt6network6t64 libqt6svg6 libqt6widgets6t64 \
+  libqt6xml6t64 librist4 libspeexdsp1 libsrt1.5-openssl libswresample4 \
+  libswscale7 libudev1 libuuid1 libv4l-0t64 libva-drm2 libva2 libvpl2 \
+  libwayland-client0 libwayland-egl1 libx11-6 libx11-xcb1 libx264-164 \
+  libxcb-composite0 libxcb-randr0 libxcb-shm0 libxcb-xfixes0 \
+  libxcb-xinerama0 libxcb1 libxcomposite1 libxdamage1 libxext6 \
+  libxfixes3 libxkbcommon0 libxrandr2 zlib1g
 
 export LIBOBS_PATH="$PWD/obs-dist/32.1.0/lib/x86_64-linux-gnu"
 scripts/fetch-obs.sh --linux

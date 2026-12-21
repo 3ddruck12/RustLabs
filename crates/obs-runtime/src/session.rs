@@ -635,14 +635,33 @@ impl Session {
             self.stop_stream()?;
         }
         self.ensure_display_scene()?;
-        let output = self
-            .context
-            .simple_rtmp_stream("rustlabs-stream", settings.server, settings.key)
-            .video_bitrate(settings.video_bitrate_kbps)
-            .audio_bitrate(settings.audio_bitrate_kbps)
-            .prefer_hardware_video(settings.prefer_hardware)
-            .build()
-            .map_err(engine)?;
+        let scheme = settings
+            .server
+            .split_once("://")
+            .map(|(scheme, _)| scheme.to_ascii_lowercase())
+            .unwrap_or_default();
+        let output = match scheme.as_str() {
+            "srt" | "rist" => self.build_mpegts_stream(&settings)?,
+            "rtmp" | "rtmps" => {
+                if !matches!(settings.video_codec, "h264") || settings.audio_codec != "aac" {
+                    return Err(RuntimeError::message(
+                        "RTMP/RTMPS streaming supports H.264 video and AAC audio. Use SRT or RIST for HEVC or Opus.",
+                    ));
+                }
+                self.context
+                    .simple_rtmp_stream("rustlabs-stream", settings.server, settings.key)
+                    .video_bitrate(settings.video_bitrate_kbps)
+                    .audio_bitrate(settings.audio_bitrate_kbps)
+                    .prefer_hardware_video(settings.prefer_hardware)
+                    .build()
+                    .map_err(engine)?
+            }
+            _ => {
+                return Err(RuntimeError::message(
+                    "Use rtmp://, rtmps://, srt:// or rist:// as the stream server.",
+                ))
+            }
+        };
         apply_keyframe_interval(&output, settings.keyframe_interval_secs)?;
         output.start().map_err(engine)?;
         self.stream = Some(output);
@@ -652,11 +671,127 @@ impl Session {
         self.last_stream_summary = None;
         tracing::info!(
             server = settings.server,
+            scheme = %scheme,
             encoder = ?settings.encoder,
             preset = settings.preset,
+            video_codec = settings.video_codec,
+            audio_codec = settings.audio_codec,
             "stream started"
         );
         Ok(())
+    }
+
+    fn build_mpegts_stream(
+        &self,
+        settings: &StreamSettings<'_>,
+    ) -> Result<ObsOutputRef, RuntimeError> {
+        let capabilities = self.context.capabilities().map_err(engine)?;
+        let output_type = capabilities
+            .outputs()
+            .iter()
+            .find(|output| output.id() == "ffmpeg_mpegts_muxer")
+            .cloned()
+            .ok_or_else(|| {
+                RuntimeError::message(
+                    "This OBS build has no SRT/RIST MPEG-TS output. Check that obs-ffmpeg loads.",
+                )
+            })?;
+        let video_codec = match settings.video_codec {
+            "hevc" => "hevc",
+            "av1" => {
+                return Err(RuntimeError::message(
+                    "The SRT/RIST MPEG-TS output supports H.264 or HEVC, not AV1.",
+                ))
+            }
+            _ => "h264",
+        };
+        let audio_codec = if settings.audio_codec == "opus" {
+            "opus"
+        } else {
+            "aac"
+        };
+        let selector = capabilities.select_video_encoder().codec(video_codec);
+        let video_encoder = if settings.encoder == VideoEncoderChoice::Nvenc {
+            selector.require_hardware().best_available().cloned()
+        } else if settings.encoder == VideoEncoderChoice::X264 && video_codec == "h264" {
+            capabilities
+                .select_video_encoder()
+                .codec("h264")
+                .matches()
+                .into_iter()
+                .find(|encoder| encoder.id() == "obs_x264")
+                .cloned()
+        } else {
+            selector.prefer_hardware().best_available().cloned()
+        }
+        .ok_or_else(|| {
+            RuntimeError::message(format!(
+                "No video encoder is available for {video_codec} streaming."
+            ))
+        })?;
+        let mut video_settings = video_encoder.default_settings_mut().map_err(engine)?;
+        video_settings
+            .set_string("rate_control", "CBR")
+            .map_err(engine)?
+            .set_int("bitrate", i64::from(settings.video_bitrate_kbps))
+            .map_err(engine)?;
+        let preset = if video_encoder.id() == "obs_x264" {
+            x264_preset(settings.preset).as_str().to_string()
+        } else {
+            hardware_preset(settings.preset).as_str().to_string()
+        };
+        settings_set_if_supported(&mut video_settings, "preset", &preset);
+        settings_set_if_supported(
+            &mut video_settings,
+            "keyint_sec",
+            &settings.keyframe_interval_secs.to_string(),
+        );
+        let video_encoder = self
+            .context
+            .create_video_encoder(
+                &video_encoder,
+                "rustlabs-stream-video",
+                Some(video_settings),
+            )
+            .map_err(engine)?;
+
+        let audio_encoder = capabilities
+            .select_audio_encoder()
+            .codec(audio_codec)
+            .best_available()
+            .cloned()
+            .ok_or_else(|| {
+                RuntimeError::message(format!(
+                    "No audio encoder is available for {audio_codec} streaming."
+                ))
+            })?;
+        let mut audio_settings = audio_encoder.default_settings_mut().map_err(engine)?;
+        audio_settings
+            .set_string("rate_control", "CBR")
+            .map_err(engine)?
+            .set_int("bitrate", i64::from(settings.audio_bitrate_kbps))
+            .map_err(engine)?;
+        let audio_encoder = self
+            .context
+            .create_audio_encoder(
+                &audio_encoder,
+                "rustlabs-stream-audio",
+                Some(audio_settings),
+                0,
+            )
+            .map_err(engine)?;
+
+        let mut output_settings = output_type.default_settings_mut().map_err(engine)?;
+        output_settings
+            .set_string("path", settings.server)
+            .map_err(engine)?;
+        self.context
+            .output_pipeline(&output_type, "rustlabs-stream", Some(output_settings))
+            .video_encoder(video_encoder)
+            .audio_encoder(0, audio_encoder)
+            .build()
+            .map(|pipeline| pipeline.into_output())
+            .map_err(engine)
     }
 
     pub(crate) fn stop_stream(&mut self) -> Result<(), RuntimeError> {

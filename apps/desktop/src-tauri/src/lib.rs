@@ -38,6 +38,8 @@ struct StreamConfig {
     bitrate: u32,
     encoder: String,
     preset: String,
+    video_codec: String,
+    audio_codec: String,
     audio_bitrate_kbps: u32,
     keyframe_interval_secs: u32,
 }
@@ -266,11 +268,15 @@ fn start_stream(
     bitrate: u32,
     encoder: Option<String>,
     preset: Option<String>,
+    video_codec: Option<String>,
+    audio_codec: Option<String>,
     audio_bitrate_kbps: Option<u32>,
     keyframe_interval_secs: Option<u32>,
 ) -> Result<(), String> {
     let encoder = encoder.unwrap_or_else(|| "auto".to_string());
     let preset = preset.unwrap_or_else(|| "balanced".to_string());
+    let video_codec = video_codec.unwrap_or_else(|| "h264".to_string());
+    let audio_codec = audio_codec.unwrap_or_else(|| "aac".to_string());
     let audio_bitrate_kbps = audio_bitrate_kbps.unwrap_or(160).clamp(64, 320);
     let keyframe_interval_secs = keyframe_interval_secs.unwrap_or(2).clamp(1, 10);
     let bitrate = bitrate.clamp(500, 51_200);
@@ -283,6 +289,8 @@ fn start_stream(
         config.bitrate = bitrate;
         config.encoder = encoder.clone();
         config.preset = preset.clone();
+        config.video_codec = video_codec.clone();
+        config.audio_codec = audio_codec.clone();
         config.audio_bitrate_kbps = audio_bitrate_kbps;
         config.keyframe_interval_secs = keyframe_interval_secs;
     }
@@ -302,6 +310,8 @@ fn start_stream(
             },
             preset: &preset,
             keyframe_interval_secs,
+            video_codec: &video_codec,
+            audio_codec: &audio_codec,
         })
         .map_err(|err| err.to_string())
 }
@@ -1005,6 +1015,8 @@ fn apply_shortcut(app: &AppHandle, action: ShortcutAction) -> Result<(), String>
                         },
                         preset: &config.preset,
                         keyframe_interval_secs: config.keyframe_interval_secs,
+                        video_codec: &config.video_codec,
+                        audio_codec: &config.audio_codec,
                     })
                     .map_err(|err| err.to_string())
             }
@@ -1288,6 +1300,8 @@ pub fn run() {
                     bitrate: 6000,
                     encoder: "auto".to_string(),
                     preset: "balanced".to_string(),
+                    video_codec: "h264".to_string(),
+                    audio_codec: "aac".to_string(),
                     audio_bitrate_kbps: 160,
                     keyframe_interval_secs: 2,
                 }),
