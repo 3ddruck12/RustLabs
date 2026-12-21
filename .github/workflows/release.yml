@@ -168,7 +168,9 @@ jobs:
             - The AppImage still needs the OBS runtime's system libraries; see README.md.
             - `RUSTLABS_LINUX_BACKEND=wayland` opts into PipeWire capture without the native preview.
 
-            0.2.7 highlights:
+            0.2.8 highlights:
+            - Profiles for stream, recording, output, replay, and transition settings.
+            - Custom dock panels for any http(s) URL.
             - RTMPS, SRT, and RIST stream targets.
             - SRT/RIST supports H.264 or HEVC video and AAC or Opus audio.
             - Linux install docs now list the FFmpeg/SRT/mbedTLS runtime libraries needed by OBS.

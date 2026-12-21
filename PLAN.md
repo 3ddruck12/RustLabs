@@ -202,8 +202,8 @@ PLAN.md
 - [ ] Events feed: follows, subs, raids, bits, donations (Twitch EventSub + YouTube)
 - [x] Alerts & widgets: one-click "add alert box" that takes a Streamlabs/StreamElements widget URL and creates a browser source
 - [x] Scene collection templates: 3 built-in starter themes (Just Chatting, Gameplay, Starting Soon)
-- [ ] Custom dock panels: any URL as a dock
-- [ ] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
+- [x] Custom dock panels: any URL as a dock
+- [x] Profiles: separate settings sets (e.g., "Twitch 1080p", "Recording only")
 - [x] Linux virtual camera via `v4l2loopback` (optional module; user must load the kernel module)
 
 **Design kit and agent authoring (cross-widget, not timer-specific)**

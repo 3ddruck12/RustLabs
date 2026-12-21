@@ -266,6 +266,35 @@ interface AutoConfig {
   keyframeIntervalSecs: number;
 }
 
+interface Profile {
+  name: string;
+  server: string;
+  bitrate: number;
+  streamEncoder: string;
+  streamPreset: string;
+  streamVideoCodec: string;
+  streamAudioCodec: string;
+  streamAudioBitrate: number;
+  keyframeInterval: number;
+  recordEncoder: string;
+  recordPreset: string;
+  recordFormat: string;
+  recordVideoCodec: string;
+  recordAudioCodec: string;
+  recordBitrate: number;
+  recordAudioBitrate: number;
+  replaySeconds: number;
+  transitionKind: string;
+  stingerPath: string;
+  transitionDuration: number;
+}
+
+interface CustomDock {
+  id: string;
+  title: string;
+  url: string;
+}
+
 interface StatsSnapshot {
   fps: number;
   cpuPercent: number;
@@ -396,9 +425,9 @@ export class App {
   protected readonly recording = signal(false);
   protected readonly streaming = signal(false);
   protected readonly replayActive = signal(false);
-  protected readonly server = signal('rtmp://127.0.0.1:1935');
+  protected readonly server = signal(readSetting('rustlabs.server') || 'rtmp://127.0.0.1:1935');
   protected readonly streamKey = signal('live');
-  protected readonly bitrate = signal(6000);
+  protected readonly bitrate = signal(Number(readSetting('rustlabs.bitrate')) || 6000);
   protected readonly streamEncoder = signal(readSetting('rustlabs.streamEncoder') || 'auto');
   protected readonly streamPreset = signal(readSetting('rustlabs.streamPreset') || 'balanced');
   protected readonly streamVideoCodec = signal(readSetting('rustlabs.streamVideoCodec') || 'h264');
@@ -422,6 +451,13 @@ export class App {
   protected readonly videoFps = signal(60);
   protected readonly stats = signal<StatsSnapshot | null>(null);
   protected readonly statsOpen = signal(false);
+  protected readonly profiles = signal<Profile[]>(readProfiles());
+  protected readonly activeProfile = signal(readSetting('rustlabs.activeProfile'));
+  protected readonly profileName = signal('');
+  protected readonly customDocks = signal<CustomDock[]>(readCustomDocks());
+  protected readonly customDockTitle = signal('');
+  protected readonly customDockUrl = signal('');
+  protected readonly customDockVisible = signal(readSetting('rustlabs.customDockVisible') !== 'false');
   protected readonly inspector = signal<SourceInspector | null>(null);
   protected readonly filterChoice = signal('');
   protected readonly filterNote = signal('');
@@ -588,6 +624,7 @@ export class App {
     'Scene Collections',
     'Notifications',
     'Appearance',
+    'Custom Docks',
     'Performance',
     'Mobile',
     'Game Overlay',
@@ -611,6 +648,9 @@ export class App {
   );
 
   constructor() {
+    if (this.activeProfile()) {
+      this.applyProfile(this.activeProfile(), false);
+    }
     this.persistLayouts();
     this.applyTheme();
     this.loadThemes();
@@ -1824,6 +1864,123 @@ export class App {
       .catch((error: unknown) => this.status.set(this.message(error)));
   }
 
+  protected setServer(value: string): void {
+    this.server.set(value);
+    writeSetting('rustlabs.server', value);
+  }
+
+  private captureProfile(name: string): Profile {
+    return {
+      name,
+      server: this.server(),
+      bitrate: this.bitrate(),
+      streamEncoder: this.streamEncoder(),
+      streamPreset: this.streamPreset(),
+      streamVideoCodec: this.streamVideoCodec(),
+      streamAudioCodec: this.streamAudioCodec(),
+      streamAudioBitrate: this.streamAudioBitrate(),
+      keyframeInterval: this.keyframeInterval(),
+      recordEncoder: this.recordEncoder(),
+      recordPreset: this.recordPreset(),
+      recordFormat: this.recordFormat(),
+      recordVideoCodec: this.recordVideoCodec(),
+      recordAudioCodec: this.recordAudioCodec(),
+      recordBitrate: this.recordBitrate(),
+      recordAudioBitrate: this.recordAudioBitrate(),
+      replaySeconds: this.replaySeconds(),
+      transitionKind: this.transitionKind(),
+      stingerPath: this.stingerPath(),
+      transitionDuration: this.transitionDuration(),
+    };
+  }
+
+  protected saveProfile(): void {
+    const name =
+      this.profileName().trim() ||
+      this.activeProfile().trim() ||
+      `Profile ${this.profiles().length + 1}`;
+    const profile = this.captureProfile(name);
+    const next = [
+      ...this.profiles().filter((item) => item.name !== name),
+      profile,
+    ];
+    this.profiles.set(next);
+    writeSetting('rustlabs.profiles', JSON.stringify(next));
+    this.applyProfile(name);
+  }
+
+  protected applyProfile(name: string, announce = true): void {
+    const profile = this.profiles().find((item) => item.name === name);
+    if (!profile) {
+      return;
+    }
+    this.activeProfile.set(name);
+    writeSetting('rustlabs.activeProfile', name);
+    this.setServer(profile.server);
+    this.setStreamBitrate(profile.bitrate);
+    this.setStreamEncoder(profile.streamEncoder);
+    this.setStreamPreset(profile.streamPreset);
+    this.setStreamVideoCodec(profile.streamVideoCodec);
+    this.setStreamAudioCodec(profile.streamAudioCodec);
+    this.setStreamAudioBitrate(profile.streamAudioBitrate);
+    this.setKeyframeInterval(profile.keyframeInterval);
+    this.setRecordEncoder(profile.recordEncoder);
+    this.setRecordPreset(profile.recordPreset);
+    this.setRecordFormat(profile.recordFormat);
+    this.setRecordVideoCodec(profile.recordVideoCodec);
+    this.setRecordAudioCodec(profile.recordAudioCodec);
+    this.setRecordBitrate(profile.recordBitrate);
+    this.setRecordAudioBitrate(profile.recordAudioBitrate);
+    this.replaySeconds.set(profile.replaySeconds);
+    this.setTransitionKind(profile.transitionKind);
+    this.setStingerPath(profile.stingerPath);
+    this.setTransitionDuration(profile.transitionDuration);
+    if (announce) {
+      this.note(`Profile ${name} applied`);
+    }
+  }
+
+  protected deleteProfile(name: string): void {
+    if (!name) {
+      return;
+    }
+    const next = this.profiles().filter((item) => item.name !== name);
+    this.profiles.set(next);
+    writeSetting('rustlabs.profiles', JSON.stringify(next));
+    if (this.activeProfile() === name) {
+      this.activeProfile.set('');
+      writeSetting('rustlabs.activeProfile', '');
+    }
+  }
+
+  protected addCustomDock(): void {
+    const title = this.customDockTitle().trim() || 'Custom Dock';
+    const url = this.customDockUrl().trim();
+    if (!/^https?:\/\//i.test(url)) {
+      this.status.set('Custom docks need an http:// or https:// URL.');
+      return;
+    }
+    const next = [
+      ...this.customDocks(),
+      { id: `dock-${Date.now()}`, title, url },
+    ];
+    this.customDocks.set(next);
+    writeSetting('rustlabs.customDocks', JSON.stringify(next));
+    this.customDockTitle.set('');
+    this.customDockUrl.set('');
+  }
+
+  protected removeCustomDock(id: string): void {
+    const next = this.customDocks().filter((dock) => dock.id !== id);
+    this.customDocks.set(next);
+    writeSetting('rustlabs.customDocks', JSON.stringify(next));
+  }
+
+  protected toggleCustomDocks(visible: boolean): void {
+    this.customDockVisible.set(visible);
+    writeSetting('rustlabs.customDockVisible', String(visible));
+  }
+
   protected setStreamEncoder(value: string): void {
     this.streamEncoder.set(value);
     writeSetting('rustlabs.streamEncoder', value);
@@ -1846,6 +2003,7 @@ export class App {
 
   protected setStreamBitrate(value: number): void {
     this.bitrate.set(value);
+    writeSetting('rustlabs.bitrate', String(value));
   }
 
   protected setStreamAudioBitrate(value: number): void {
@@ -2522,6 +2680,24 @@ function formatDuration(totalSeconds: number): string {
     .padStart(2, '0')}:${rest.toString().padStart(2, '0')}`;
 }
 
+
+function readProfiles(): Profile[] {
+  try {
+    const parsed = JSON.parse(readSetting('rustlabs.profiles') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function readCustomDocks(): CustomDock[] {
+  try {
+    const parsed = JSON.parse(readSetting('rustlabs.customDocks') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function readSetting(key: string): string {
   try {

@@ -728,6 +728,22 @@
   </aside>
   </div>
 
+  @if (page() === 'editor' && customDocks().length > 0 && customDockVisible()) {
+    <section class="custom-docks">
+      @for (dock of customDocks(); track dock.id) {
+        <article class="custom-dock">
+          <header>
+            <strong>{{ dock.title }}</strong>
+            <button type="button" class="icon-btn" (click)="removeCustomDock(dock.id)" [attr.aria-label]="'Remove' | t">
+              <svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z" /></svg>
+            </button>
+          </header>
+          <iframe [src]="dock.url" [title]="dock.title" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </article>
+      }
+    </section>
+  }
+
   <footer>
     <p class="promo">{{ 'Animated overlays and alerts for every stream' | t }}</p>
     @if (countdown().mode === 'countdown') {
@@ -776,6 +792,22 @@
           </button>
         </div>
         @if (settingsSection() === 'General') {
+          <div class="settings-block">
+            <strong>{{ 'Profiles' | t }}</strong>
+            <label>{{ 'Profile' | t }}
+              <select [value]="activeProfile()" (change)="applyProfile(textValue($event))">
+                <option value="">{{ 'No profile' | t }}</option>
+                @for (profile of profiles(); track profile.name) {
+                  <option [value]="profile.name" [selected]="profile.name === activeProfile()">{{ profile.name }}</option>
+                }
+              </select>
+            </label>
+            <label>{{ 'Profile name' | t }} <input [value]="profileName()" (input)="profileName.set(textValue($event))" placeholder="Twitch 1080p" /></label>
+            <div class="timer-actions">
+              <button type="button" class="text-btn" (click)="saveProfile()">{{ 'Save profile' | t }}</button>
+              <button type="button" class="text-btn" [disabled]="!activeProfile()" (click)="deleteProfile(activeProfile())">{{ 'Delete profile' | t }}</button>
+            </div>
+          </div>
           <label>{{ 'Language' | t }}
             <select [value]="i18n.lang()" (change)="setLanguage(textValue($event))">
               <option value="en">{{ 'English' | t }}</option>
@@ -813,7 +845,7 @@
             <button type="button" class="text-btn" (click)="importObsCollection()">{{ 'Import OBS collection' | t }}</button>
           </div>
         } @else if (settingsSection() === 'Stream') {
-          <label>{{ 'Server' | t }} <input [value]="server()" (input)="server.set($any($event.target).value)" spellcheck="false" /></label>
+          <label>{{ 'Server' | t }} <input [value]="server()" (input)="setServer($any($event.target).value)" placeholder="rtmp://, rtmps://, srt://, rist://" spellcheck="false" /></label>
           <label>{{ 'Stream key' | t }} <input type="password" [value]="streamKey()" (input)="streamKey.set($any($event.target).value)" /></label>
           <label>{{ 'Video encoder' | t }}
             <select [value]="streamEncoder()" (change)="setStreamEncoder(textValue($event))">
@@ -954,6 +986,22 @@
             <dt><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></dt><dd>{{ 'Save replay buffer' | t }}</dd>
           </dl>
           <p class="hint">{{ 'On macOS, use Command instead of Ctrl.' | t }}</p>
+        } @else if (settingsSection() === 'Custom Docks') {
+          <p class="hint">{{ 'Custom docks embed a web page in the editor. Some sites block embedding.' | t }}</p>
+          <label class="check"><input type="checkbox" [checked]="customDockVisible()" (change)="toggleCustomDocks(boolValue($event))" /> {{ 'Show custom docks' | t }}</label>
+          <label>{{ 'Dock title' | t }} <input [value]="customDockTitle()" (input)="customDockTitle.set(textValue($event))" placeholder="Chat / Alerts" /></label>
+          <label>{{ 'Dock URL' | t }} <input [value]="customDockUrl()" (input)="customDockUrl.set(textValue($event))" placeholder="https://" spellcheck="false" /></label>
+          <div class="timer-actions">
+            <button type="button" class="text-btn" (click)="addCustomDock()">{{ 'Add custom dock' | t }}</button>
+          </div>
+          <ul class="shortcut-list">
+            @for (dock of customDocks(); track dock.id) {
+              <li>
+                <span>{{ dock.title }} — {{ dock.url }}</span>
+                <button type="button" class="text-btn" (click)="removeCustomDock(dock.id)">{{ 'Remove' | t }}</button>
+              </li>
+            }
+          </ul>
         } @else if (settingsSection() === 'Appearance') {
           <label>{{ 'Theme' | t }}
             <select [value]="activeTheme()" (change)="applyThemeByName(textValue($event))">
